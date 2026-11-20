@@ -884,12 +884,16 @@ const feishuApi = {
 
   /**
    * 按 personId 从 localStorage 反查飞书联系人（与 SettingsDialog 里的全局飞书联系人列表同源）。
-   * 返回 receiveId + receiveIdType。
+   * 返回完整 person 对象（含 id / name / receiveId / receiveIdType / enabled / createdAt）。
    * 注意：FeishuPerson 不再绑定 botId——botId 由消费方节点自己选（跨应用统一的 ID 无需绑管道）。
    */
   resolvePerson: (personId: string | undefined | null): {
+    id: string
+    name: string
     receiveId: string
     receiveIdType: 'chat_id' | 'union_id' | 'user_id' | 'email'
+    enabled: boolean
+    createdAt: number
   } | null => {
     if (!personId) return null
     try {
@@ -898,15 +902,17 @@ const feishuApi = {
       const list = JSON.parse(raw) as any[]
       const person = list.find((p) => p && typeof p.id === 'string' && p.id === personId)
       if (!person) return null
-      // 联系人被关闭 → 视为不存在，所有发送链路自动跳过
-      if (person.enabled === false) return null
       const receiveId = typeof person.receiveId === 'string' ? person.receiveId.trim() : ''
       const receiveIdType = person.receiveIdType
       const VALID_TYPES = ['chat_id', 'union_id', 'user_id', 'email'] as const
       if (!receiveId || !VALID_TYPES.includes(receiveIdType)) return null
       return {
+        id: person.id,
+        name: typeof person.name === 'string' ? person.name : '',
         receiveId,
-        receiveIdType: receiveIdType as typeof VALID_TYPES[number]
+        receiveIdType: receiveIdType as typeof VALID_TYPES[number],
+        enabled: person.enabled !== false,
+        createdAt: typeof person.createdAt === 'number' ? person.createdAt : 0
       }
     } catch {
       return null

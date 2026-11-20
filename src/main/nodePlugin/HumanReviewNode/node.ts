@@ -472,14 +472,13 @@ export class HumanReviewNode extends Node {
       return
     }
 
-    // @ts-ignore
     const person = window.feishuApi?.resolvePerson(this.feishuPersonId)
     if (!person) {
       w.notificationApi?.show('飞书推送失败', '联系人已删除或配置无效')
       return
     }
+    if (!person.enabled) return
 
-    // @ts-ignore
     const creds = window.feishuApi?.resolveBotCredentials(this.feishuBotId)
     if (!creds) {
       w.notificationApi?.show('飞书推送失败', '机器人凭证已删除或无效')

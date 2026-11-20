@@ -6,6 +6,7 @@ import {
   useLanguageSettings,
   type LanguageCode
 } from '@renderer/composables/useLanguageSettings'
+import { useMinimapSettings } from '@renderer/composables/useMinimapSettings'
 import { useOnboarding } from '@renderer/composables/useOnboarding'
 import {
   AI_PROVIDERS,
@@ -50,6 +51,7 @@ import { BrowserNode } from '../../../main/nodePlugin/BrowserNode/node'
 const { t } = useI18n()
 const { visible, targetSection, openSettings, closeSettings } = useGlobalSettings()
 const { language, setLanguage, languageOptions } = useLanguageSettings()
+const { showMinimap, setShowMinimap } = useMinimapSettings()
 const { restart: restartOnboarding } = useOnboarding()
 
 /** 统一的 AI 配置草稿（canvasdesk.ai.config） */
@@ -1321,6 +1323,25 @@ async function onDeleteCanvas(id: string, name: string): Promise<void> {
               </section>
 
               <section class="gs-section">
+                <div class="gs-section__row">
+                  <div>
+                    <h4 class="gs-section__title">显示小地图</h4>
+                    <p class="gs-section__hint">控制画布右下角小地图浮层是否显示</p>
+                  </div>
+                  <label class="gs-section__switch">
+                    <input
+                      type="checkbox"
+                      :checked="showMinimap"
+                      @change="setShowMinimap(($event.target as HTMLInputElement).checked)"
+                    />
+                    <span class="gs-section__switch-track">
+                      <span class="gs-section__switch-thumb"></span>
+                    </span>
+                  </label>
+                </div>
+              </section>
+
+              <section class="gs-section">
                 <h4 class="gs-section__title">{{ t('settingsDialog.transferTitle') }}</h4>
                 <p class="gs-section__hint">{{ t('settingsDialog.transferHint') }}</p>
                 <p class="gs-section__hint gs-section__hint--warn">{{ t('settingsDialog.exportKeyHint') }}</p>
@@ -2504,6 +2525,57 @@ async function onDeleteCanvas(id: string, name: string): Promise<void> {
     &--warn {
       color: #d97706; /* amber-600 */
     }
+  }
+
+  &__row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+
+  &__switch {
+    all: unset;
+    display: inline-flex;
+    align-items: center;
+    cursor: pointer;
+    position: relative;
+
+    input {
+      position: absolute;
+      opacity: 0;
+      pointer-events: none;
+    }
+  }
+
+  &__switch-track {
+    width: 36px;
+    height: 20px;
+    border-radius: 999px;
+    background: #d1d5db;
+    position: relative;
+    transition: background 0.2s;
+    flex-shrink: 0;
+  }
+
+  &__switch-thumb {
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
+    transition: transform 0.2s;
+  }
+
+  &__switch input:checked + .gs-section__switch-track {
+    background: #2563eb;
+  }
+
+  &__switch input:checked + .gs-section__switch-track .gs-section__switch-thumb {
+    transform: translateX(16px);
   }
 }
 

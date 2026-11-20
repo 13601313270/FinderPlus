@@ -47,6 +47,7 @@ import MonacoHost from './components/MonacoHost.vue'
 import { useHelpCenter } from '@renderer/composables/useHelpCenter'
 import { useGlobalSettings } from '@renderer/composables/useGlobalSettings'
 import { useLanguageSettings } from '@renderer/composables/useLanguageSettings'
+import { useMinimapSettings } from '@renderer/composables/useMinimapSettings'
 import { useOnboarding } from '@renderer/composables/useOnboarding'
 import { useAuth } from '@renderer/composables/useAuth'
 import { fetchUserInfo, fetchCollaborators, requestCollaboration, fetchMyRequests, cancelAccessRequest, fetchMyBeReceived, rejectAccessRequest, resolveAccessRequest, fetchResolveList, type Collaborator, type MyAccessRequest, type ReceivedAccessRequest, type GrantedAccess } from '@renderer/api/auth'
@@ -84,6 +85,9 @@ const { openCenter: openHelpCenter } = useHelpCenter()
 
 // 全局设置：工具栏按钮和系统应用菜单（macOS 顶部菜单栏「设置…」）共享同一弹窗
 const { openSettings } = useGlobalSettings()
+
+// 小地图显示开关（持久化到 localStorage）
+const { showMinimap } = useMinimapSettings()
 
 // —— 本地模型运行状态（工具栏左侧展示）——
 // loadedLocalLlmModels / loadedLocalImageModels 分别跟踪 LLM 和 文生图引擎
@@ -1609,7 +1613,7 @@ onUnmounted(() => {
       <ConnectionPreview />
 
       <!-- 小地图浮层：全貌预览 + 缩放控件；拖动顶部条可挪动它 -->
-      <Minimap />
+      <Minimap v-if="showMinimap" />
 
       <!-- 节点右键菜单：fixed 屏幕坐标，不受世界层平移缩放影响 -->
       <ContextMenu v-if="contextMenu.visible && targetNode" :ref="setMenuRoot" :x="contextMenu.x" :y="contextMenu.y"

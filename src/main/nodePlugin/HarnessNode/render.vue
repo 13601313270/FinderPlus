@@ -45,6 +45,9 @@ const pendingPrompt = ref<PendingUserPrompt | null>(null)
 /** 多选场景下，前端暂存用户已勾选的选项索引 */
 const pendingPromptSelected = ref<Set<number>>(new Set())
 
+// Tool 拖入确认弹窗
+const pendingToolDrop = ref<Node | null>(null)
+
 function onAskOptionClick(idx: number) {
   const p = pendingPrompt.value
   if (!p) return
@@ -136,6 +139,9 @@ function syncFromNode() {
       : (c as Array<{ type: string; text?: string }>)?.filter(p => p.type === 'text').map(p => p.text).join('\n') ?? ''
     return { role: m.role, content: contentStr }
   })
+
+  // Tool 拖入确认弹窗同步（node 层 pending → 开弹窗；用户处理完 → node 清了 → 关弹窗）
+  pendingToolDrop.value = n.pendingToolDrop
 }
 
 function onStopClick() {
@@ -260,6 +266,14 @@ function saveToolEditor() {
 
 function closeToolEditor() {
   editingTool.value = null
+}
+
+function onToolDropConfirm() {
+  harnessNode.value?.confirmToolDrop()
+}
+
+function onToolDropCancel() {
+  harnessNode.value?.cancelToolDrop()
 }
 </script>
 
@@ -531,6 +545,31 @@ function closeToolEditor() {
               :disabled="pendingPromptSelected.size === 0"
               @click="onAskConfirm"
             >确定</button>
+          </div>
+        </div>
+      </div>
+    </Teleport>
+
+    <!-- ── Tool 拖入二次确认弹窗 ── -->
+    <Teleport to="body">
+      <div v-if="pendingToolDrop" class="harness-modal-backdrop">
+        <div class="harness-modal">
+          <div class="harness-modal__header">
+            <span>🔧 添加为 Tool</span>
+          </div>
+          <div class="harness-modal__body">
+            <div class="harness-ask-question">
+              确定要把节点
+              <strong>{{ pendingToolDrop?.displayName ?? pendingToolDrop?.type ?? pendingToolDrop?.id }}</strong>
+              拖入 HarnessNode 作为 Tool 吗？
+            </div>
+            <div class="harness-ask-question" style="background: #f0f9ff; border-left-color: #0ea5e9;">
+              该节点将被最小化并嵌入到 Tools 卡槽中，LLM 运行时可以调用它。
+            </div>
+          </div>
+          <div class="harness-modal__footer">
+            <button class="btn harness-btn--ghost" type="button" @click="onToolDropCancel">取消</button>
+            <button class="btn btn--primary" type="button" @click="onToolDropConfirm">确定添加</button>
           </div>
         </div>
       </div>
@@ -814,7 +853,6 @@ function closeToolEditor() {
 }
 
 .btn {
-  all: unset;
   cursor: pointer;
   display: flex;
   align-items: center;
@@ -926,10 +964,37 @@ function closeToolEditor() {
   font-size: 12px;
   line-height: 1.5;
 }
+// —— 弹窗按钮全局基础样式（Teleport 到 body，不在组件 DOM 树里，scoped 样式命不中）——
+.btn {
+  all: unset;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 16px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #fff;
+  border-radius: 6px;
+  height: 28px;
+  box-sizing: border-box;
+  transition: background 0.15s;
+
+  &--primary {
+    background: #3b82f6;
+    &:hover:not(:disabled) { background: #2563eb; }
+    &:disabled { cursor: not-allowed; background: #93c5fd; }
+  }
+  &--danger {
+    background: #ef4444;
+    &:hover { background: #dc2626; }
+  }
+}
 .harness-btn--ghost {
-  background: transparent;
-  color: #64748b;
-  &:hover { background: #f1f5f9; color: #334155; }
+  background: #fff;
+  color: #475569!important;
+  border: 1px solid #cbd5e1;
+  &:hover { background: #f1f5f9; color: #334155; border-color: #94a3b8; }
 }
 
 .node__gear {

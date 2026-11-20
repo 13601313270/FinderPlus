@@ -1398,7 +1398,10 @@ export class HarnessNode extends Node {
     return isLLM || hasOutputs
   }
 
-  onNodeDrop(source: Node, _startPos: readonly [number, number]): boolean {
+  /** Tool 拖入确认弹窗用：暂存待确认的 source + 拖拽起始局部坐标，用户点确认后才真正执行 adopt + bindNode */
+  private _pendingToolDrop: { node: Node; startPos: readonly [number, number] } | null = null
+
+  onNodeDrop(source: Node, startPos: readonly [number, number]): boolean {
     // 如果 source 已经在 children 里了，不重复收（按 id 匹配，避免 Vue Proxy !== 原始对象）
     if (this.children.some(c => c.id === source.id)) return true
 
@@ -1409,17 +1412,49 @@ export class HarnessNode extends Node {
       }
       this.modelNode = source
       this.loop.setModelNode(source)
+      this.adoptNode(source)
+      this.notifyChanged()
     } else {
-      // Tool 槽位：先切成 mini 状态，再自动推导 binding 并注册
-      source.setMinimized(true)
-      const binding = this.deriveToolBinding(source)
-      this.toolRegistry.bindNode(binding)
+      // Tool 槽位：先缓存，让 UI 弹二次确认，用户点确认后才真正收养
+      this._pendingToolDrop = { node: source, startPos }
+      this.notifyChanged()
+    }
+    return true
+  }
+
+  /** UI 订阅：返回当前等待用户确认的 Tool 拖入（只读，供 render.vue 弹窗用） */
+  get pendingToolDrop(): Node | null {
+    return this._pendingToolDrop?.node ?? null
+  }
+
+  /** 用户点了"确认添加为 Tool"：真正执行 minimize + derive binding + register + adopt */
+  confirmToolDrop(): void {
+    const pending = this._pendingToolDrop
+    if (!pending) return
+    this._pendingToolDrop = null
+
+    const source = pending.node
+    if (this.children.some(c => c.id === source.id)) {
+      this.notifyChanged()
+      return
     }
 
-    // 收养节点（画布层自动隐藏）
+    source.setMinimized(true)
+    const binding = this.deriveToolBinding(source)
+    this.toolRegistry.bindNode(binding)
     this.adoptNode(source)
     this.notifyChanged()
-    return true
+  }
+
+  /** 用户点了"取消"：清掉 pending 状态，把节点还原回拖拽起始位置，留在画布上 */
+  cancelToolDrop(): void {
+    const pending = this._pendingToolDrop
+    if (pending) {
+      const [sx, sy] = pending.startPos
+      pending.node.setPosition(sx, sy)
+    }
+    this._pendingToolDrop = null
+    this.notifyChanged()
   }
 
   /** 自动推导 Tool 绑定：参数从输入端口、输出取第一个 */

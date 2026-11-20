@@ -4,7 +4,7 @@ import type { Node } from '../../../main/engine/node/Node'
 import type { InputPort } from '../../../main/engine/port/InputPort'
 import { MethodPort } from '../../../main/engine/port/MethodPort'
 import { OutputPort } from '../../../main/engine/port/OutputPort'
-import { measureNodeBox, measurePortCenter, type PortSide, type Vec2 } from './elements'
+import { measurePortCenter, type PortSide, type Vec2 } from './elements'
 
 /**
  * 连线的**纯几何**：把一条 Edge 算成「画布上从哪个端口连到哪个端口」。
@@ -204,16 +204,18 @@ function sideOfPort(port: OutputPort | InputPort): PortSide {
  * 退回卡片对应侧边的中点——宁可端点粗略，也别让线凭空消失。
  *
  * 最小化节点特判：node.box 存的是展开状态的硬尺寸（比如 220×0），
- * 但外壳已被 CSS 压成 80×80；此时 measureNodeBox 不能走 box 硬约束分支，
  * 必须退回 DOM offsetWidth/offsetHeight 才能拿到真实外壳尺寸。
  */
 function portAnchor(node: Node, port: OutputPort | InputPort, side: PortSide): Vec2 {
   const measured = measurePortCenter(node.id, node.worldPosition, side, port)
   if (measured) return measured
 
-  // 最小化时不传 box，让 measureNodeBox 走 DOM 测量路径（外壳此时被 CSS 压成 80×80）
-  const minimizedBox = (node as unknown as { minimized?: boolean }).minimized ? undefined : node.box
-  const box = measureNodeBox(node.id, node.worldPosition, minimizedBox)
+  const box = {
+    x: node.worldPosition[0],
+    y: node.worldPosition[1],
+    width: node.minimized ? 80 : node.box[0],
+    height: node.minimized ? 80 : node.box[1]
+  };
   if (side === 'out') {
     if (node.type === 'wire') {
       return { x: 0, y: 0 }
@@ -245,6 +247,7 @@ export function edgeGeometry(scene: Scene, edge: Edge): EdgeGeometry | undefined
 
   const from = portAnchor(startNode, edge.startPort, fromSide)
   const to = portAnchor(endNode, edge.endPort, endSide)
+  console.log('handleLength======', from.x, to.x)
 
   return {
     edge,

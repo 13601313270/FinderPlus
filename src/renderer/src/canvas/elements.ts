@@ -1,6 +1,7 @@
 import { ref, type ComponentPublicInstance, type Ref } from 'vue'
 import type { LocalizedText } from '../../../shared/language'
 import type { Value } from '../../../main/engine/data/Value'
+import { Node } from 'src/main/engine/node/Node'
 
 /**
  * 画布元素的登记与测量：节点外壳多大、端口圆点在哪。
@@ -276,26 +277,6 @@ export function findPortNear(
   })
 
   return best
-}
-
-/** 量出某个节点的世界矩形：位置取引擎值，宽高取真实布局（外壳尺寸 = 卡片尺寸）。
- *  可选传入 node.box（内容区宽高，0 = 该轴不约束）：双轴都非 0 时走确定性——
- *  外壳 = { content box + 两侧端口列 40px, box 高 }，不依赖 DOM 测量时序。 */
-export function measureNodeBox(
-  id: string,
-  position: readonly [number, number],
-  box?: readonly [number, number]
-): NodeBox {
-  if (box && box[0] > 0 && box[1] > 0) {
-    return { x: position[0], y: position[1], width: box[0], height: box[1] }
-  }
-  const el = nodeElements.get(id)
-  return {
-    x: position[0],
-    y: position[1],
-    width: el?.offsetWidth || FALLBACK_NODE_SIZE.width,
-    height: el?.offsetHeight || FALLBACK_NODE_SIZE.height
-  }
 }
 
 /**

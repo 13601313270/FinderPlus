@@ -10,7 +10,7 @@ import { FolderNode } from '../../main/nodePlugin/FolderNode/node'
 import { HarnessNode } from '../../main/nodePlugin/HarnessNode/node'
 import { ProxyNode } from '../../main/nodePlugin/ProxyNode/node'
 import { viewport, panViewport, zoomViewportAt, screenToWorld, setCanvasContainer, centerViewportOn, getCanvasContainer } from '@renderer/canvas/viewport'
-import { measureNodeBox } from '@renderer/canvas/elements'
+
 import {
   drawingMode,
   drawingPreview,
@@ -30,6 +30,7 @@ import NodeWire from './components/NodeWire.vue'
 import ConnectionPreview from './components/ConnectionPreview.vue'
 import Minimap from './components/Minimap.vue'
 import NodePalette from './components/NodePalette.vue'
+import NodeList from './components/NodeList.vue'
 import ContextMenu, { type MenuItem } from './components/ContextMenu.vue'
 import type { NodeMenuItem } from '../../main/engine/node/Node'
 import { canvasNotice } from '@renderer/canvas/notice'
@@ -529,6 +530,11 @@ function focusNodeById(payload: { nodeId: string }): void {
   const [bw, bh] = node.box
   // 把节点中心（position + box/2）滚到画布中心，而非左上角
   centerViewportOn(nx + bw / 2, ny + bh / 2, canvasEl.clientWidth, canvasEl.clientHeight)
+}
+
+/** 节点列表下拉点了一项：包装一下 emit 的 string → focusNodeById 需要的 payload */
+function onFocusFromList(nodeId: string): void {
+  focusNodeById({ nodeId })
 }
 
 /** 画布上是否已经有 FileInfoNode（用户从调色板加到画布） */
@@ -1147,10 +1153,9 @@ function onGlobalPointerUp(e: PointerEvent): void {
     // 做完一次性工作后把人送回原位），就不动——目标节点自己管好了。
     const holder = draggedNode.containerNode
     if (holder && !acceptedByTarget) {
-      const rect = measureNodeBox(holder.id, holder.worldPosition, holder.box)
       const outside =
-        wx < rect.x - 12 || wx > rect.x + rect.width + 12 ||
-        wy < rect.y - 12 || wy > rect.y + rect.height + 12
+        wx < holder.worldPosition[0] - 12 || wx > holder.worldPosition[0] + holder.box[0] + 12 ||
+        wy < holder.worldPosition[1] - 12 || wy > holder.worldPosition[1] + holder.box[1] + 12
       if (outside && (holder instanceof FolderNode || holder instanceof ProxyNode)) {
         // FolderNode.removeChild 签名为 FileNode——理论上它的 child 都是 FileNode，
         // 这里从自己 children 里的类型收窄：FolderNode 的 container 关系意味着 dragged 必然是 FileNode
@@ -1584,6 +1589,8 @@ onUnmounted(() => {
       @dragover="onCanvasDragOver" @drop="onCanvasDrop">
       <!-- 节点调色板：画布左上角的「＋」按钮，悬浮展开可选类型 -->
       <NodePalette @select-type="onSelectType" @select-decor="onSelectDecor" />
+      <!-- 节点列表：画布右上角的列表按钮，下拉展示所有节点实例，点一下滚过去 -->
+      <NodeList :nodes="nodes" @focus-node="onFocusFromList" />
 
       <!-- 连线失败的一次性提示（类型不匹配 / 端口已占用 / 自环）：浮在画布顶层，
            不占布局、不挡指针，引擎只给判定，文案在 connectionDrag 里翻译。 -->

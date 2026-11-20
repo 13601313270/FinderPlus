@@ -9,7 +9,7 @@ import {
   zoomViewportAt,
   resetViewport
 } from '@renderer/canvas/viewport'
-import { canvasLayoutVersion, measureNodeBox } from '@renderer/canvas/elements'
+import { canvasLayoutVersion } from '@renderer/canvas/elements'
 import { edgeGeometry, isEdgeGeometry, bezierPath } from '@renderer/canvas/edges'
 import { decorList, decorTick } from '@renderer/canvas/decor'
 
@@ -158,10 +158,18 @@ const layout = computed<MinimapLayout | null>(() => {
   // 小地图只展示顶层节点：被文件夹收养的子节点不出现在小地图上，
   // 文件夹自身已经以大块表示了内部节点的范围，再画子节点会让地图乱糟糟。
   const topLevelNodes = workspaceScene.allNodes.filter((n) => !n.containerNode)
-  const nodeBoxes = topLevelNodes.map((node) => ({
-    box: measureNodeBox(node.id, node.worldPosition, node.box),
-    state: node.state
-  }))
+  const nodeBoxes = topLevelNodes.map((node) => {
+    const box = {
+      x: node.worldPosition[0],
+      y: node.worldPosition[1],
+      width: node.box[0],
+      height: node.box[1]
+    };
+    return ({
+      box,
+      state: node.state
+    });
+  })
 
   // 连线也只保留两端都是顶层节点的——夹在「顶层 → 文件夹内子节点」
   // 或「文件夹内子节点 → 顶层」的边从简化地图里省略，避免跨方块横穿

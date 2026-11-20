@@ -66,7 +66,10 @@ function keyOf(edge: Edge): number {
  * 是否显示删除按钮由外层决定（见 App.vue）：按钮跟着世界层缩放，太小既看不清也点不准，
  * 那时就不画按钮；连线本身照画，放大回来按钮自然回来。
  */
-defineProps<{ showRemoveButtons: boolean }>()
+defineProps<{
+  showRemoveButtons: boolean,
+  // nodes: EngineNode[],
+}>()
 
 /**
  * 删除按钮直径 22px，加两边呼吸空间约 40px；连线短于此值时按钮会盖住节点或挤在一起，

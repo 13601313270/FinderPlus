@@ -1,7 +1,7 @@
 import type { Scene } from '../../../main/engine/graph/Scene'
 import type { Edge } from '../../../main/engine/graph/Edge'
 import type { Node } from '../../../main/engine/node/Node'
-import type { InputPort } from '../../../main/engine/port/InputPort'
+import { InputPort } from '../../../main/engine/port/InputPort'
 import { MethodPort } from '../../../main/engine/port/MethodPort'
 import { OutputPort } from '../../../main/engine/port/OutputPort'
 import { measurePortCenter, type PortSide, type Vec2 } from './elements'
@@ -207,9 +207,34 @@ function sideOfPort(port: OutputPort | InputPort): PortSide {
  * 必须退回 DOM offsetWidth/offsetHeight 才能拿到真实外壳尺寸。
  */
 function portAnchor(node: Node, port: OutputPort | InputPort, side: PortSide): Vec2 {
-  const measured = measurePortCenter(node.id, node.worldPosition, side, port)
-  if (measured) return measured
+  const width = (node.minimized ? 80 : node.box[0]);
+  const height = (node.minimized ? 80 : node.box[1]);
+  if (port instanceof OutputPort) {
+    const index = node.outputPorts.indexOf(port);
+    if (index !== -1) {
+      return {
+        x: node.worldPosition[0] + width,
+        y: node.worldPosition[1] + (height / (node.outputPorts.length + 1) * (index + 1)),
+      }
+    }
+  } else if (port instanceof MethodPort) {
+    const index = node.methodPorts.indexOf(port);
+    if (index !== -1) {
+      return {
+        x: node.worldPosition[0] + (width / (node.methodPorts.length + 1) * (index + 1)),
+        y: node.worldPosition[1] + (node.minimized ? 80 : node.box[1]),
+      }
+    }
 
+  } else if (port instanceof InputPort) {
+    const index = node.inputPorts.indexOf(port);
+    if (index !== -1) {
+      return {
+        x: node.worldPosition[0],
+        y: node.worldPosition[1] + (height / (node.inputPorts.length + 1) * (index + 1)),
+      }
+    }
+  }
   const box = {
     x: node.worldPosition[0],
     y: node.worldPosition[1],
@@ -247,7 +272,7 @@ export function edgeGeometry(scene: Scene, edge: Edge): EdgeGeometry | undefined
 
   const from = portAnchor(startNode, edge.startPort, fromSide)
   const to = portAnchor(endNode, edge.endPort, endSide)
-  console.log('handleLength======', from.x, to.x)
+  // console.log('handleLength======', fromSide, from.x, to.x)
 
   return {
     edge,

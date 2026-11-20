@@ -341,6 +341,7 @@ function onResizeEnd(): void {
     // 锚在 shell 左边缘的外侧：ports-col 的右边 = shell 的左边
     right: 100%;
     left: auto;
+    align-items: end;
   }
 
   &--right {

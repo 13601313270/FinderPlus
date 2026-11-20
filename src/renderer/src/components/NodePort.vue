@@ -15,6 +15,8 @@ import type { Value } from '../../../main/engine/data/Value'
 const props = defineProps<{
   nodeId: string
   port: PortLike
+  top: string
+  left: string
   side: PortSide
   /** 端口显示文案：由父组件 NodePorts 按当前语言解析后下传（label 是引擎普通对象，子组件 watch 不到） */
   label: string
@@ -226,7 +228,7 @@ function updateTooltipPosition(): void {
 
 <template>
   <!-- method 侧：三角形朝上，label 在下方 -->
-  <div v-if="isMethod" class="port-item port-item--bottom">
+  <div v-if="isMethod" class="port-item port-item--bottom" :style="{ left: left }">
     <span
       :ref="portRef"
       class="port port--method"
@@ -242,7 +244,7 @@ function updateTooltipPosition(): void {
   </div>
 
   <!-- in/out 侧：圆点 + 左右 label -->
-  <div v-else class="port-item" :class="isIn?'port-item--left':'port-item--right'">
+  <div v-else class="port-item" :class="isIn?'port-item--left':'port-item--right'" :style="{ top: top }">
     <!-- 左列：label 在圆点左边，文本右对齐（靠近圆点） -->
     <div v-if="isIn && !hideLabel" class="port-label port-label--right-edge">
       <span class="port-label__main">{{ label }}</span>
@@ -317,16 +319,17 @@ function updateTooltipPosition(): void {
 .port-item {
   display: flex;
   align-items: center;
-  position: relative;
-  // 两行 label + 圆点：11px + 8px + 间距 ≈ 22px，留一点余量
+  position: absolute;
   min-height: 12px;
 
   &--left {
     justify-content: flex-end;
+    transform: translateY(-50%);
   }
 
   &--right {
     justify-content: flex-start;
+    transform: translateY(-50%);
   }
 
   // 底部方法端口项：垂直排列（三角形在上，label 在下）
@@ -336,6 +339,7 @@ function updateTooltipPosition(): void {
     justify-content: flex-start;
     gap: 2px;
     min-height: 0;
+    transform: translateX(-50%);
   }
 }
 

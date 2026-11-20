@@ -311,11 +311,12 @@ export function findPortNear(
  * 世界层 transform 带着里面的 SVG 一起动。
  */
 export function measurePortCenter(
-  nodeId: string,
+  node: Node,
   nodePosition: readonly [number, number],
   side: PortSide,
   port: PortLike
 ): Vec2 | undefined {
+  const nodeId = node.id
   const registered = portElements.get(portKey(nodeId, side, port.id))
   if (!registered) return undefined
 

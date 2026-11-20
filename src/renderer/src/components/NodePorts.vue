@@ -80,8 +80,10 @@ const { language } = useLanguageSettings()
 </script>
 
 <template>
-  <NodePort v-for="port in ports" :key="port.id" :node-id="nodeId"
+  <NodePort v-for="(port, index) in ports" :key="port.id" :node-id="nodeId"
     :label="resolveLocalizedText(port.label, language, port.id)" :port="port" :side="side"
+    :top="((index + 1) / (ports.length + 1) * 100) + '%'"
+    :left="((index + 1) / (ports.length + 1) * 100) + '%'"
     :is-dirty="side === 'in' ? (dirtyIds?.has(port.id) ?? false) : false"
     :hide-label="port.isHiddenLabel || hideLabel" />
 </template>

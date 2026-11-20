@@ -1235,51 +1235,28 @@ if (process.contextIsolated) {
     console.error(error)
   }
 } else {
-  // @ts-ignore (define in dts)
   window.electron = electronAPI
-  // @ts-ignore (define in dts)
   window.api = api
-  // @ts-ignore (define in dts)
   window.canvasDeskDb = canvasDeskDb
-  // @ts-ignore (define in dts)
   window.fileApi = fileApi
-  // @ts-ignore (define in dts)
   window.commandApi = commandApi
-  // @ts-ignore (define in dts)
   window.codeApi = codeApi
-  // @ts-ignore (define in dts)
   window.httpApi = httpApi
-  // @ts-ignore (define in dts)
   window.crawlerApi = crawlerApi
-  // @ts-ignore (define in dts)
   window.ossApi = ossApi
-  // @ts-ignore (define in dts)
   window.wasmApi = wasmApi
-  // @ts-ignore (define in dts)
   window.systemApi = systemApi
-  // @ts-ignore (define in dts)
   window.appMenuApi = appMenuApi
-  // @ts-ignore (define in dts)
   window.dialogApi = dialogApi
-  // @ts-ignore (define in dts)
   window.transferApi = transferApi
-  // @ts-ignore (define in dts)
   window.notificationApi = notificationApi
-  // @ts-ignore (define in dts)
   window.feishuApi = feishuApi
-  // @ts-ignore (define in dts)
   window.tableApi = tableApi
-  // @ts-ignore (define in dts)
   window.browserApi = browserApi
-  // @ts-ignore (define in dts)
   window.canvasApi = canvasApi
-  // @ts-ignore (define in dts)
   window.localLlmApi = localLlmApi
-  // @ts-ignore (define in dts)
   window.localImageApi = localImageApi
-  // @ts-ignore (define in dts)
   window.getCurrentCanvasId = getCurrentCanvasId
-  // @ts-ignore (define in dts)
   window.getStartupMode = getStartupMode
 }
 

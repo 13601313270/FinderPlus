@@ -39,6 +39,11 @@ const status = ref<'idle' | 'loading' | 'done' | 'error'>('idle')
 const errorMessage = ref('')
 const hasProviderConfig = ref(true)
 
+// —— 文本编辑状态 ——
+const textValue = ref('')
+const textConnected = ref(false)
+const textEdited = ref(false)
+
 // —— 复刻音色 UI 状态 ——
 
 /** 当前音色来源：系统 / 复刻 */
@@ -101,9 +106,14 @@ function sync(n: TTSNode): void {
   status.value = n.displayStatus
   errorMessage.value = n.displayError
   hasProviderConfig.value = n.hasProviderKey
+  textValue.value = n.displayText
+  textConnected.value = n.textPortConnected
+  textEdited.value = n.isTextEdited
 }
 
 // —— UI → Node ——
+function onTextInput(v: string): void { node.value?.setLocalText(v) }
+function onResetText(): void { node.value?.resetEditedText() }
 function onProviderChange(v: string): void { node.value?.setProvider(v as TtsProviderId) }
 function onModelChange(v: string): void { node.value?.setModel(v as TtsModelId) }
 function onVoiceChange(v: string): void { node.value?.setVoice(v) }
@@ -222,6 +232,30 @@ function onCustomVoiceLabel(v: { voice_id: string; status?: string }): string {
 
 <template>
   <div class="detail-panel">
+    <!-- 文本编辑（可覆盖上游传入的值） -->
+    <div class="detail-panel__section">
+      <div class="detail-panel__label-row">
+        <label class="detail-panel__label">{{ t('textLabel', { default: '待合成文本' }) }}</label>
+        <!-- 接线状态标识 -->
+        <span v-if="textConnected" class="detail-panel__text-badge">
+          <template v-if="textEdited">✎ 已覆盖</template>
+          <template v-else>↗ 上游传入</template>
+        </span>
+      </div>
+      <textarea
+        class="detail-panel__textarea"
+        :value="textValue"
+        :placeholder="supportsRefAudio ? t('textPlaceholder') + '（prompt 里用 @voice1 引用参考音频）' : t('textPlaceholder')"
+        @input="(e: Event) => onTextInput((e.target as HTMLTextAreaElement).value)"
+      />
+      <!-- 重置覆盖按钮：只有接了端口且用户手动编辑过时才显示 -->
+      <div v-if="textConnected && textEdited" class="detail-panel__text-toolbar">
+        <button type="button" class="detail-panel__text-reset" @click.stop="onResetText">
+          ↺ 恢复上游文本
+        </button>
+      </div>
+    </div>
+
     <!-- Provider -->
     <div class="detail-panel__section">
       <label class="detail-panel__label">{{ t('providerLabel', { default: '服务商' }) }}</label>
@@ -569,6 +603,70 @@ function onCustomVoiceLabel(v: { voice_id: string; status?: string }): string {
     padding: 6px 10px;
     background: #eef2ff;
     border-radius: 6px;
+  }
+
+  &__label-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  &__text-badge {
+    font-size: 10px;
+    padding: 2px 6px;
+    border-radius: 3px;
+    flex-shrink: 0;
+    background: #eef2ff;
+    color: #4f46e5;
+
+    // 已覆盖状态用不同色
+    &:has(.is-edited),
+    &.is-edited {
+      background: #fef3c7;
+      color: #92400e;
+    }
+  }
+
+  &__textarea {
+    width: 100%;
+    min-height: 90px;
+    max-height: 220px;
+    resize: vertical;
+    box-sizing: border-box;
+    padding: 8px 10px;
+    border: 1px solid #d1d5db;
+    border-radius: 6px;
+    font-size: 13px;
+    font-family: inherit;
+    line-height: 1.5;
+    background: #fff;
+    color: #1f2937;
+    outline: none;
+    transition: border-color 0.15s, box-shadow 0.15s;
+
+    &:focus {
+      border-color: #2563eb;
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+    }
+  }
+
+  &__text-toolbar {
+    display: flex;
+    justify-content: flex-end;
+  }
+
+  &__text-reset {
+    all: unset;
+    cursor: pointer;
+    font-size: 11px;
+    color: #6366f1;
+    padding: 3px 8px;
+    border-radius: 4px;
+    background: #eef2ff;
+    transition: background 0.15s;
+
+    &:hover { background: #e0e7ff; }
   }
 
   &__ref-local {

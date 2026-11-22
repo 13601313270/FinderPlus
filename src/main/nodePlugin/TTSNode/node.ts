@@ -170,6 +170,8 @@ export class TTSNode extends Node {
 
   /** 本地缓存文本（textInput 未接线时用这个） */
   private localText = ''
+  /** 用户对外部传入文本的手动覆盖。null 表示没改过，用原始值；非 null 时 displayText 优先返回这里 */
+  private editedText: string | null = null
   /** 本地参考音频 base64（referenceAudioInput 未接线时用这个） */
   private localReferenceAudioBase64 = ''
   /** 是否自动触发：textInput 收到字符串值时立即调用合成 */
@@ -206,7 +208,7 @@ export class TTSNode extends Node {
     this.addOutput(this.errorOutput)
     this.addMethod(this.generateMethod)
     this.generateMethod.onTrigger(() => this.manualTrigger())
-    this.setBox(240, 240)
+    this.setBox(240, 246)
   }
 
   // —— UI 读写 ——
@@ -289,17 +291,62 @@ export class TTSNode extends Node {
 
   get displayReferenceAudioBase64(): string { return this.localReferenceAudioBase64 }
 
-  get displayText(): string {
-    // 优先取 textInput 端口最新值，没接退回 localText
+  /** textInput 端口当前原始值（可能为空字符串）。没接线时返回 null */
+  private get portRawText(): string | null {
     const [first] = this.textInput.value
-    if (first instanceof StringValue && !first.isNull && first.value?.trim()) {
-      return first.value.trim()
+    if (first instanceof StringValue && !first.isNull && first.value !== undefined) {
+      return first.value
     }
+    return null
+  }
+
+  get displayText(): string {
+    // 1) editedText 不为 null → 用户手动覆盖过，优先用
+    if (this.editedText !== null) return this.editedText
+    // 2) 端口接了有值 → 用端口值
+    const portText = this.portRawText
+    if (portText !== null && portText.trim()) return portText.trim()
+    // 3) 退回 localText
     return this.localText
   }
+
+  /** 上游 textInput 当前原始值（trim 过）。没接线时等同于 displayText */
+  get upstreamText(): string {
+    const portText = this.portRawText
+    if (portText !== null && portText.trim()) return portText.trim()
+    return this.localText
+  }
+
+  /** 端口是否有接线 */
+  get textPortConnected(): boolean {
+    return this.textInput.incomingEdgeCount > 0
+  }
+
+  /** 用户是否手动编辑过文本（覆盖了上游或 localText） */
+  get isTextEdited(): boolean {
+    return this.editedText !== null
+  }
+
+  /** UI 调用：用户在 textarea 里输入时，统一走这个 */
   setLocalText(v: string): void {
-    if (this.localText === v) return
-    this.localText = v
+    if (this.textPortConnected) {
+      // 接了端口 → 改的是 editedText（覆盖）
+      if (this.editedText === v) return
+      this.editedText = v
+    } else {
+      // 没接端口 → 直接改 localText
+      if (this.localText === v) return
+      this.localText = v
+      // 如果之前有残留的 editedText（例如刚断开接线），清掉
+      this.editedText = null
+    }
+    this.notifyChanged()
+  }
+
+  /** UI 调用：把编辑框重置回上游原始值（清空 editedText） */
+  resetEditedText(): void {
+    if (this.editedText === null) return
+    this.editedText = null
     this.notifyChanged()
   }
 
@@ -821,6 +868,11 @@ export class TTSNode extends Node {
   // —— 端口变化 ——
 
   inputPortReceiveValue(_ports: InputPort[], _source: InputPortChangeSource): void {
+    // textInput 收到新值 → 自动清空用户之前的覆盖，让用户重新决定要不要编辑
+    // （只在 editedText 不为 null 时清，避免无意义的 notifyChanged）
+    if (this.editedText !== null) {
+      this.editedText = null
+    }
     this.notifyChanged()
     // 自动触发模式：每次收到字符串值立即合成
     if (this.autoGenerate && this.status !== 'loading') {
@@ -842,6 +894,7 @@ export class TTSNode extends Node {
       languageType: this.languageType,
       instructions: this.instructions,
       localText: this.localText,
+      editedText: this.editedText,
       workspaceId: this.workspaceId,
       sampleRate: this.sampleRate,
       autoGenerate: this.autoGenerate
@@ -874,6 +927,8 @@ export class TTSNode extends Node {
     if (typeof state.languageType === 'string') this.languageType = state.languageType as TtsLanguageType
     if (typeof state.instructions === 'string') this.instructions = state.instructions
     if (typeof state.localText === 'string') this.localText = state.localText
+    // editedText 是用户对外部值的覆盖：存了就恢复，没存保持 null
+    if (typeof state.editedText === 'string') this.editedText = state.editedText
     if (typeof state.workspaceId === 'string') this.workspaceId = state.workspaceId.trim()
     const sr = state.sampleRate as number | undefined
     if (sr && TTS_SAMPLE_RATES.includes(sr as TtsSampleRate)) this.sampleRate = sr as TtsSampleRate

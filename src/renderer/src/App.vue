@@ -1609,7 +1609,7 @@ onUnmounted(() => {
           <NodeWire :node="node" v-if="node.type === 'wire' || node.type === 'delay'"
             :render="manifestFor(node)?.render" :floating="trackingNode?.id === node.id"
             :show-port-label="showEdgeRemoveButtons" />
-          <NodeProxy v-else-if="node.type === 'proxy'" :node="node" :render="manifestFor(node)?.render"
+          <NodeProxy v-else-if="node.type === 'proxy' || node.type === 'loop'" :node="node" :render="manifestFor(node)?.render"
             :floating="trackingNode?.id === node.id" :show-port-label="showEdgeRemoveButtons" />
           <NodeShell v-else :node="node" :render="manifestFor(node)?.render" :floating="trackingNode?.id === node.id"
             :show-port-label="showEdgeRemoveButtons" />

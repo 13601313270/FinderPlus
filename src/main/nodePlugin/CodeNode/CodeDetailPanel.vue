@@ -406,6 +406,17 @@ async function onGenerateCode(): Promise<void> {
                 <option value="imgfile">img</option>
                 <option value="audio">audio</option>
                 <option value="video">video</option>
+                <option value="numbercollection">number collection</option>
+                <option value="stringcollection">string collection</option>
+                <option value="boolcollection">bool collection</option>
+                <option value="jsoncollection">json collection</option>
+                <option value="filecollection">file collection</option>
+                <option value="imgfilecollection">img file collection</option>
+                <option value="txtfilecollection">txt file collection</option>
+                <option value="htmlfilecollection">html file collection</option>
+                <option value="jsonfilecollection">json file collection</option>
+                <option value="pdffilecollection">pdf file collection</option>
+                <option value="videocollection">video collection</option>
                 <option value="audiocollection">audio collection</option>
               </select>
             </div>
@@ -449,6 +460,17 @@ async function onGenerateCode(): Promise<void> {
                 <option value="json">json</option>
                 <option value="audio">audio</option>
                 <option value="video">video</option>
+                <option value="numbercollection">number collection</option>
+                <option value="stringcollection">string collection</option>
+                <option value="boolcollection">bool collection</option>
+                <option value="jsoncollection">json collection</option>
+                <option value="filecollection">file collection</option>
+                <option value="imgfilecollection">img file collection</option>
+                <option value="txtfilecollection">txt file collection</option>
+                <option value="htmlfilecollection">html file collection</option>
+                <option value="jsonfilecollection">json file collection</option>
+                <option value="pdffilecollection">pdf file collection</option>
+                <option value="videocollection">video collection</option>
                 <option value="audiocollection">audio collection</option>
               </select>
             </div>

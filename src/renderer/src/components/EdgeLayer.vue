@@ -38,7 +38,7 @@ const lines = computed<readonly EdgeGeometry[]>(() => {
       const endOwner = edge.endPort.getOwner()
       const parentProxy = (n: typeof startOwner): boolean => {
         const p = n?.containerNode
-        return !!p && p.type === 'proxy' && p.minimized
+        return !!p && ['proxy', 'loop'].includes(p.type) && p.minimized
       }
       return !(parentProxy(startOwner) || parentProxy(endOwner))
     })

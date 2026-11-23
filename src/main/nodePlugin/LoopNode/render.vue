@@ -65,14 +65,8 @@ const progressText = computed(() => {
   <div class="loop">
     <NodeHeader :title="nodeTitle" hide-help>
       <template #actions>
-        <button
-          v-if="loopNode"
-          class="loop-gear"
-          type="button"
-          title="循环配置"
-          @pointerdown.stop
-          @click.stop="openNodeDetail(id)"
-        >
+        <button v-if="loopNode" class="loop__gear" type="button" title="循环配置" @pointerdown.stop
+          @click.stop="openNodeDetail(id)">
           <GearIcon />
         </button>
       </template>
@@ -84,12 +78,7 @@ const progressText = computed(() => {
     </div>
 
     <!-- 子节点：嵌套 NodeShell 以相对坐标渲染进 LoopNode DOM -->
-    <NodeShell
-      v-for="c in children"
-      :key="c.id"
-      :node="c"
-      :render="manifestFor(c as Node)?.render"
-    />
+    <NodeShell v-for="c in children" :key="c.id" :node="c" :render="manifestFor(c as Node)?.render" />
   </div>
 </template>
 
@@ -126,6 +115,28 @@ const progressText = computed(() => {
     &--error {
       color: #dc2626;
       background: #fee2e2;
+    }
+  }
+
+  &__gear {
+    all: unset;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    border-radius: 4px;
+    color: #6b7280;
+    transition: color 0.15s, background 0.15s;
+
+    &:hover {
+      color: #111827;
+      background: #f3f4f6;
+    }
+
+    &:active {
+      background: #e5e7eb;
     }
   }
 }

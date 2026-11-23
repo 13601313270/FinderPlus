@@ -9,6 +9,7 @@ import { FileInfoNode } from '../../main/nodePlugin/FileInfoNode/node'
 import { FolderNode } from '../../main/nodePlugin/FolderNode/node'
 import { HarnessNode } from '../../main/nodePlugin/HarnessNode/node'
 import { ProxyNode } from '../../main/nodePlugin/ProxyNode/node'
+import { ContainerNode } from '../../main/engine/node/ContainerNode'
 import { viewport, panViewport, zoomViewportAt, screenToWorld, setCanvasContainer, centerViewportOn, getCanvasContainer } from '@renderer/canvas/viewport'
 
 import {
@@ -1156,7 +1157,7 @@ function onGlobalPointerUp(e: PointerEvent): void {
       const outside =
         wx < holder.worldPosition[0] - 12 || wx > holder.worldPosition[0] + holder.box[0] + 12 ||
         wy < holder.worldPosition[1] - 12 || wy > holder.worldPosition[1] + holder.box[1] + 12
-      if (outside && (holder instanceof FolderNode || holder instanceof ProxyNode)) {
+      if (outside && (holder instanceof FolderNode || holder instanceof ContainerNode)) {
         // FolderNode.removeChild 签名为 FileNode——理论上它的 child 都是 FileNode，
         // 这里从自己 children 里的类型收窄：FolderNode 的 container 关系意味着 dragged 必然是 FileNode
         if (holder instanceof FolderNode) {
@@ -1384,7 +1385,7 @@ async function bootstrapScene(): Promise<void> {
       node.adoptChildren(workspaceScene)
     } else if (node instanceof HarnessNode) {
       node.adoptAllChildren()
-    } else if (node instanceof ProxyNode) {
+    } else if (node instanceof ContainerNode) {
       node.adoptAllChildren()
     }
   }
@@ -1609,7 +1610,7 @@ onUnmounted(() => {
           <NodeWire :node="node" v-if="node.type === 'wire' || node.type === 'delay'"
             :render="manifestFor(node)?.render" :floating="trackingNode?.id === node.id"
             :show-port-label="showEdgeRemoveButtons" />
-          <NodeProxy v-else-if="node.type === 'proxy' || node.type === 'loop'" :node="node" :render="manifestFor(node)?.render"
+          <NodeProxy v-else-if="['proxy', 'loop'].includes(node.type)" :node="node" :render="manifestFor(node)?.render"
             :floating="trackingNode?.id === node.id" :show-port-label="showEdgeRemoveButtons" />
           <NodeShell v-else :node="node" :render="manifestFor(node)?.render" :floating="trackingNode?.id === node.id"
             :show-port-label="showEdgeRemoveButtons" />

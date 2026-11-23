@@ -35,7 +35,12 @@ const { openNodeDetail } = useNodeDetail()
 const showHelp = ref(false)
 
 /** 可选数据类型，顺序即下拉顺序 */
-const KIND_OPTIONS: readonly BufferKind[] = ['number', 'string', 'bool', 'file', 'imgfile', 'json']
+const KIND_OPTIONS: readonly BufferKind[] = [
+  'number', 'string', 'bool', 'file', 'imgfile', 'json',
+  'numbercollection', 'stringcollection', 'boolcollection', 'jsoncollection',
+  'filecollection', 'imgfilecollection', 'txtfilecollection', 'htmlfilecollection',
+  'jsonfilecollection', 'pdffilecollection', 'videocollection', 'audiocollection',
+]
 
 const kind = ref<BufferKind>('number')
 const count = ref(0)

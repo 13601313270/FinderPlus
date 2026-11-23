@@ -11,22 +11,57 @@ import type { InputPortChangeSource } from '../../engine/node/Node'
 import { OutputPort } from '../../engine/port/OutputPort'
 import { Node } from '../../engine/node/Node'
 import { inLabel, onEmptyLabel, outLabel } from './i18n'
+// —— CollectionValue 子类 ——
+import { NumberCollectionValue } from '../../engine/data/NumberCollectionValue'
+import { StringCollectionValue } from '../../engine/data/StringCollectionValue'
+import { BoolCollectionValue } from '../../engine/data/BoolCollectionValue'
+import { JsonCollectionValue } from '../../engine/data/JsonCollectionValue'
+import { ImgFileCollectionValue } from '../../engine/data/ImgFileCollectionValue'
+import { TxtFileCollectionValue } from '../../engine/data/TxtFileCollectionValue'
+import { HtmlFileCollectionValue } from '../../engine/data/HtmlFileCollectionValue'
+import { VideoFileCollectionValue } from '../../engine/data/VideoFileCollectionValue'
+import { JsonFileCollectionValue } from '../../engine/data/JsonFileCollectionValue'
+import { PdfFileCollectionValue } from '../../engine/data/PdfFileCollectionValue'
+import { AudioFileCollectionValue } from '../../engine/data/AudioFileCollectionValue'
+import { MixFileCollectionValue } from '../../engine/data/mixFileCollectionValue'
 
 /** 缓冲区可选的数据类型（进出共用同一套 Value 子类） */
-export type BufferKind = 'number' | 'string' | 'bool' | 'file' | 'imgfile' | 'json'
+export type BufferKind =
+  | 'number' | 'string' | 'bool' | 'file' | 'imgfile' | 'json'
+  | 'numbercollection' | 'stringcollection' | 'boolcollection' | 'jsoncollection'
+  | 'filecollection' | 'imgfilecollection' | 'txtfilecollection' | 'htmlfilecollection'
+  | 'jsonfilecollection' | 'pdffilecollection' | 'videocollection' | 'audiocollection'
 
 /** kind → Value 子类（输入 accepts 与输出 valueClass 共用这一处真相） */
-const KIND_CLASSES = {
+const KIND_CLASSES: Record<BufferKind, { readonly VALUE_NAME: string; prototype: Value; new (...args: any[]): Value }> = {
   number: NumberValue,
   string: StringValue,
   bool: BoolValue,
   file: FileValue,
   imgfile: ImgFileValue,
-  json: JsonValue
-} as const
+  json: JsonValue,
+  // —— CollectionValue ——
+  numbercollection: NumberCollectionValue,
+  stringcollection: StringCollectionValue,
+  boolcollection: BoolCollectionValue,
+  jsoncollection: JsonCollectionValue,
+  filecollection: MixFileCollectionValue,
+  imgfilecollection: ImgFileCollectionValue,
+  txtfilecollection: TxtFileCollectionValue,
+  htmlfilecollection: HtmlFileCollectionValue,
+  jsonfilecollection: JsonFileCollectionValue,
+  pdffilecollection: PdfFileCollectionValue,
+  videocollection: VideoFileCollectionValue,
+  audiocollection: AudioFileCollectionValue,
+}
 
 /** 所有合法 kind，readState 反序列化校验用 */
-const ALL_KINDS: readonly BufferKind[] = ['number', 'string', 'bool', 'file', 'imgfile', 'json']
+const ALL_KINDS: readonly BufferKind[] = [
+  'number', 'string', 'bool', 'file', 'imgfile', 'json',
+  'numbercollection', 'stringcollection', 'boolcollection', 'jsoncollection',
+  'filecollection', 'imgfilecollection', 'txtfilecollection', 'htmlfilecollection',
+  'jsonfilecollection', 'pdffilecollection', 'videocollection', 'audiocollection',
+]
 
 /** 内容区尺寸：选中类型 + 计数 + 「出」按钮 */
 const NODE_WIDTH = 190

@@ -13,7 +13,6 @@ import { Node } from '../../engine/node/Node'
 import { AudioFileValue } from '../../engine/data/AudioFileValue'
 import { AudioFileCollectionValue } from '../../engine/data/AudioFileCollectionValue'
 import { VideoFileValue } from '../../engine/data/VideoFileValue'
-
 import { NumberCollectionValue } from '../../engine/data/NumberCollectionValue'
 import { StringCollectionValue } from '../../engine/data/StringCollectionValue'
 import { BoolCollectionValue } from '../../engine/data/BoolCollectionValue'
@@ -25,6 +24,7 @@ import { JsonFileCollectionValue } from '../../engine/data/JsonFileCollectionVal
 import { PdfFileCollectionValue } from '../../engine/data/PdfFileCollectionValue'
 import { VideoFileCollectionValue } from '../../engine/data/VideoFileCollectionValue'
 import { MixFileCollectionValue } from '../../engine/data/mixFileCollectionValue'
+import { CollectionValue } from '../../engine/data/CollectionValue'
 
 /** 可选的端口类型：输入和输出共用同一套 Value 子类集合 */
 export type CodePortKind =
@@ -656,6 +656,7 @@ export class CodeNode extends Node {
 
   /**
    * 把 Value 子类解包成 JS 原始值 / File，供用户代码直接使用。
+   * CollectionValue 递归解包：items → map(unwrapValue(item))。
    */
   private unwrapValue(v: unknown): unknown {
     if (v instanceof NumberValue) return v.value
@@ -663,7 +664,8 @@ export class CodeNode extends Node {
     if (v instanceof BoolValue) return v.value
     if (v instanceof JsonValue) return v.value
     if (v instanceof FileValue) return v.file
-    if (v instanceof AudioFileCollectionValue) return v.items?.map(item => item.file)
+    // 所有 CollectionValue 子类：递归解包每个 item
+    if (v instanceof CollectionValue) return v.items?.map(item => this.unwrapValue(item))
     return v
   }
 

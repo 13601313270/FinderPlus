@@ -8,9 +8,12 @@ import { useNodeTitle } from '@renderer/composables/useNodeTitle'
 import { useLocalizedMessages } from '@renderer/composables/useLocalizedMessages'
 import NodeHeader from '@renderer/components/NodeHeader.vue'
 import NodeShell from '@renderer/components/NodeShell.vue'
+import GearIcon from '@renderer/components/icons/GearIcon.vue'
+import { useNodeDetail } from '@renderer/composables/useNodeDetail'
 import { messages } from './i18n'
 
 const t = useLocalizedMessages(messages)
+const { openNodeDetail } = useNodeDetail()
 
 const props = defineProps<{ id: string }>()
 
@@ -60,7 +63,20 @@ const progressText = computed(() => {
 
 <template>
   <div class="loop">
-    <NodeHeader :title="nodeTitle" />
+    <NodeHeader :title="nodeTitle" hide-help>
+      <template #actions>
+        <button
+          v-if="loopNode"
+          class="loop-gear"
+          type="button"
+          title="循环配置"
+          @pointerdown.stop
+          @click.stop="openNodeDetail(id)"
+        >
+          <GearIcon />
+        </button>
+      </template>
+    </NodeHeader>
 
     <!-- 进度条 / 状态显示 -->
     <div class="loop__progress" :class="'loop__progress--' + nodeState">

@@ -216,6 +216,14 @@ function portAnchor(node: Node, port: OutputPort | InputPort, side: PortSide): V
         x: node.worldPosition[0] + width,
         y: node.worldPosition[1] + (height / (node.outputPorts.length + 1) * (index + 1)),
       }
+    } else {
+      const indexCall = node.callPorts.indexOf(port);
+      if (indexCall !== -1) {
+        return {
+          x: node.worldPosition[0] + 20,
+          y: node.worldPosition[1] + (height / (node.callPorts.length + 1) * (indexCall + 1)),
+        }
+      }
     }
   } else if (port instanceof MethodPort) {
     const index = node.methodPorts.indexOf(port);
@@ -225,13 +233,20 @@ function portAnchor(node: Node, port: OutputPort | InputPort, side: PortSide): V
         y: node.worldPosition[1] + (node.minimized ? 80 : node.box[1]),
       }
     }
-
   } else if (port instanceof InputPort) {
     const index = node.inputPorts.indexOf(port);
     if (index !== -1) {
       return {
         x: node.worldPosition[0],
         y: node.worldPosition[1] + (height / (node.inputPorts.length + 1) * (index + 1)),
+      }
+    } else {
+      const indexCallBack = node.callbackPorts.indexOf(port);
+      if (indexCallBack !== -1) {
+        return {
+          x: node.worldPosition[0] + width - 20,
+          y: node.worldPosition[1] + (height / (node.callbackPorts.length + 1) * (indexCallBack + 1)),
+        }
       }
     }
   }

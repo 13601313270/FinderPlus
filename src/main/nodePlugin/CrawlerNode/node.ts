@@ -718,7 +718,9 @@ export class CrawlerNode extends Node {
       const resultsValue = new JsonValue(result.results)
       // eslint-disable-next-line no-console
       console.log('[CrawlerNode] commit resultsOutput', { fingerprint: resultsValue.fingerprint, valueKind: resultsValue.constructor.name, edgeCount: this.resultsOutput.edges.size })
-      this.resultsOutput.commit(resultsValue)
+      this.resultsOutput.commit(resultsValue, {
+        force: true,
+      })
 
       // rawHtml 始终 commit——任何网址都有原始 HTML，不应该让用户开开关才能拿
       const rawValue = new StringValue(result.rawHtml ?? '')

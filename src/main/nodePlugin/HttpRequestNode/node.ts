@@ -104,6 +104,9 @@ export class HttpRequestNode extends Node {
   /** 请求体文本 */
   private bodyText = ''
 
+  /** Content-Type：独立于 Headers KV 的一等公民；空串 = 让主进程/浏览器自行推断 */
+  private contentType = 'application/json'
+
   /** 超时毫秒 */
   private timeoutMs = DEFAULT_TIMEOUT
 
@@ -516,18 +519,27 @@ export class HttpRequestNode extends Node {
     if (cookieHeader) newHeaders.push({ key: 'Cookie', value: cookieHeader })
     if (refererHeader) newHeaders.push({ key: 'Referer', value: refererHeader })
 
-    // —— --json 模式：用户没手动设 Content-Type / Accept 的话自动补 ——
+    // —— --json 模式：用户没手动设 Accept 的话自动补（Content-Type 走下面独立字段链路） ——
     if (jsonMode) {
-      const hasCT = newHeaders.some(h => h.key.toLowerCase() === 'content-type')
       const hasAccept = newHeaders.some(h => h.key.toLowerCase() === 'accept')
-      if (!hasCT) newHeaders.push({ key: 'Content-Type', value: 'application/json' })
       if (!hasAccept) newHeaders.push({ key: 'Accept', value: 'application/json' })
+    }
+
+    // —— 把 Content-Type 从 Headers KV 里拿出来，单独写到 contentType 字段（避免两个地方重复） ——
+    const ctHeaderIdx = newHeaders.findIndex(h => h.key.toLowerCase() === 'content-type')
+    let importedContentType: string | undefined
+    if (ctHeaderIdx >= 0) {
+      importedContentType = newHeaders[ctHeaderIdx]!.value
+      newHeaders.splice(ctHeaderIdx, 1)
+    } else if (jsonMode) {
+      importedContentType = 'application/json'
     }
 
     // —— 应用到节点 ——
     if (newMethod) this.method = newMethod
     this.urlTemplate = finalUrl
     this.headers = newHeaders
+    if (importedContentType !== undefined) this.contentType = importedContentType
     if (newBody !== null) this.bodyText = newBody
     this.recompute()
     this.notifyChanged()
@@ -539,6 +551,19 @@ export class HttpRequestNode extends Node {
     if (text === this.bodyText) return
     this.bodyText = text
     this.recompute()
+    this.notifyChanged()
+  }
+
+  /** Content-Type（UI 读） */
+  get displayContentType(): string {
+    return this.contentType
+  }
+
+  /** 设置 Content-Type；空串表示"让主进程/浏览器自行推断" */
+  setContentType(value: string): void {
+    const v = value.trim()
+    if (v === this.contentType) return
+    this.contentType = v
     this.notifyChanged()
   }
 
@@ -755,12 +780,14 @@ export class HttpRequestNode extends Node {
       }
     }
 
-    // —— 注入自动 Content-Type（multipart 场景；用户手动设的 Content-Type 优先） ——
+    // —— Content-Type 注入优先级：用户在 Headers KV 里手动写的 > multipart 自动 > 独立 contentType 字段 ——
+    // 1) multipart 自动 Content-Type（有文件端口时）：若用户没在 Headers KV 里写 CT 才注入
     if (autoContentType && !hasContentTypeHeader(parsedHeaders)) {
       parsedHeaders['Content-Type'] = autoContentType
-    } else if (autoContentType && hasContentTypeHeader(parsedHeaders)) {
-      // eslint-disable-next-line no-console
-      console.info('[http-request] 检测到 multipart 但用户已手动设置 Content-Type，跳过自动注入')
+    }
+    // 2) 独立 contentType 字段：若用户没在 Headers KV 里写 CT，且 multipart 自动也没注入，才注入
+    if (!hasContentTypeHeader(parsedHeaders) && !autoContentType && this.contentType) {
+      parsedHeaders['Content-Type'] = this.contentType
     }
     const finalHasHeaders = Object.keys(parsedHeaders).length > 0
 
@@ -855,6 +882,7 @@ export class HttpRequestNode extends Node {
       urlTemplate: this.urlTemplate,
       headers: this.headers,
       bodyText: this.bodyText,
+      contentType: this.contentType,
       timeoutMs: this.timeoutMs,
       collapsed: this.collapsed,
       outputMode: this.outputMode,
@@ -912,6 +940,9 @@ export class HttpRequestNode extends Node {
     }
     if (typeof state.bodyText === 'string') {
       this.bodyText = state.bodyText
+    }
+    if (typeof state.contentType === 'string') {
+      this.contentType = state.contentType
     }
     if (typeof state.timeoutMs === 'number') {
       this.timeoutMs = Math.max(1000, Math.min(600_000, Math.round(state.timeoutMs)))

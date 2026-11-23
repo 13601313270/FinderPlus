@@ -35,11 +35,50 @@ const bodyText = ref('')
 const timeout = ref(15000)
 const inputCount = ref(1)
 const outputMode = ref<'text' | 'json' | 'image' | 'audio'>('text')
+const contentType = ref('application/json')
+const contentTypeCustom = ref('')
 const status = ref<'idle' | 'running' | 'done' | 'error'>('idle')
+
+/** Content-Type 下拉选项 */
+const CT_PRESETS = [
+  { label: 'application/json', value: 'application/json' },
+  { label: 'application/x-www-form-urlencoded', value: 'application/x-www-form-urlencoded' },
+  { label: 'multipart/form-data', value: 'multipart/form-data' },
+  { label: 'text/plain', value: 'text/plain' },
+  { label: '无（自行推断）', value: '' },
+  { label: '自定义…', value: '__custom__' }
+] as const
 
 const allowsBody = computed(() => method.value !== 'GET' && method.value !== 'HEAD')
 const running = computed(() => status.value === 'running')
 const hasUrl = computed(() => urlTemplate.value.trim().length > 0)
+
+/** 当前实际生效的 Content-Type（下拉选自定义时取 contentTypeCustom） */
+const effectiveContentType = computed(() => {
+  if (contentType.value === '__custom__') return contentTypeCustom.value.trim()
+  return contentType.value
+})
+
+/**
+ * Body 输入框的 placeholder，根据当前方法 + Content-Type 动态生成。
+ */
+const bodyPlaceholder = computed(() => {
+  if (!allowsBody.value) return t('bodyPlaceholderDisabled', { method: method.value })
+  const ct = effectiveContentType.value.toLowerCase()
+  if (!ct) {
+    return '纯文本；不传 Content-Type，让服务端自行推断'
+  }
+  if (ct.includes('application/json')) {
+    return '{\n  "key": "value",\n  "number": 42\n}'
+  }
+  if (ct.includes('x-www-form-urlencoded')) {
+    return 'name=hello&count=3'
+  }
+  if (ct.includes('multipart/form-data')) {
+    return 'multipart 场景建议用文件端口上传，这里也可写纯文本'
+  }
+  return '纯文本，Content-Type: ' + ct
+})
 
 let offChanged: (() => void) | undefined
 
@@ -109,6 +148,14 @@ function sync(node: HttpRequestNode): void {
   headers.value = node.displayHeaders.map((h) => ({ key: h.key, value: h.value }))
   resolvedHeaders.value = node.displayResolvedHeaders.map((h) => ({ key: h.key, value: h.value }))
   bodyText.value = node.displayBody
+  contentType.value = node.displayContentType
+  // 若当前值是预设之外的自定义值，让自定义输入框同步
+  const isPreset = CT_PRESETS.some(p => p.value === node.displayContentType)
+  if (!isPreset && node.displayContentType) {
+    contentTypeCustom.value = node.displayContentType
+  } else {
+    contentTypeCustom.value = ''
+  }
   timeout.value = node.displayTimeout
   inputCount.value = node.inputCount
   outputMode.value = node.displayOutputMode
@@ -126,6 +173,25 @@ watch(() => props.nodeId, () => {
 function onMethodChange(e: Event): void {
   const select = e.target as HTMLSelectElement
   httpNode.value?.setMethod(select.value as HttpMethod)
+}
+function onContentTypeChange(e: Event): void {
+  const v = (e.target as HTMLSelectElement).value
+  contentType.value = v
+  if (v === '__custom__') {
+    // 切到自定义时，把当前 contentTypeCustom 的值（如果有）写进节点；否则不写
+    if (contentTypeCustom.value.trim()) {
+      httpNode.value?.setContentType(contentTypeCustom.value)
+    }
+  } else {
+    httpNode.value?.setContentType(v)
+  }
+}
+function onContentTypeCustomInput(e: Event): void {
+  const v = (e.target as HTMLInputElement).value
+  contentTypeCustom.value = v
+  if (contentType.value === '__custom__') {
+    httpNode.value?.setContentType(v)
+  }
 }
 function onUrlInput(e: Event): void {
   httpNode.value?.setUrlTemplate((e.target as HTMLInputElement).value)
@@ -262,6 +328,28 @@ function onSend(): void { httpNode.value?.run() }
       >{{ t('addHeader') }}</button>
     </div>
 
+    <!-- Content-Type 独立选择 -->
+    <div class="detail-panel__section">
+      <label class="detail-panel__label">Content-Type</label>
+      <div class="detail-panel__mode-row">
+        <select
+          class="detail-panel__select"
+          :value="contentType"
+          @change="onContentTypeChange"
+        >
+          <option v-for="p in CT_PRESETS" :key="p.value" :value="p.value">{{ p.label }}</option>
+        </select>
+        <input
+          v-if="contentType === '__custom__'"
+          class="detail-panel__input detail-panel__input--sm"
+          type="text"
+          :value="contentTypeCustom"
+          placeholder="如 application/octet-stream"
+          @input="onContentTypeCustomInput"
+        />
+      </div>
+    </div>
+
     <!-- Body -->
     <div class="detail-panel__section">
       <label class="detail-panel__label">
@@ -272,7 +360,7 @@ function onSend(): void { httpNode.value?.run() }
         rows="4"
         :value="bodyText"
         :disabled="!allowsBody"
-        :placeholder="allowsBody ? t('bodyPlaceholder') : t('bodyPlaceholderDisabled', { method })"
+        :placeholder="allowsBody ? bodyPlaceholder : t('bodyPlaceholderDisabled', { method })"
         @input="onBodyInput"
       />
     </div>

@@ -337,6 +337,211 @@ export class CrawlerNode extends Node {
     this.notifyChanged()
   }
 
+  /**
+   * 从一条 curl 命令字符串导入配置。
+   * 成功返回 null；失败返回错误提示。会自动回填：
+   * - URL（模板）
+   * - Headers（KV[]）
+   * - Cookies（KV[]）
+   * - User-Agent（如果 curl 里有）
+   *
+   * 支持的 curl 语法：
+   * - curl URL / curl --url URL / curl -X GET URL
+   * - -H / --header 'Name: Value'
+   * - -b / --cookie 'a=1; b=2'
+   * - -A / --user-agent '...'
+   * - 单引号 / 双引号 / 反引号 / 反斜杠转义 / 多行反斜杠续行
+   */
+  importFromCurl(raw: string): string | null {
+    const tokens = this.tokenizeCurl(raw)
+    if (tokens.length === 0) return 'curl 命令为空'
+
+    const newHeaders: KV[] = []
+    const newCookies: KV[] = []
+    let newUrl = ''
+    let newUA = ''
+
+    let i = 0
+    while (i < tokens.length) {
+      const t = tokens[i]
+
+      // —— URL ——
+      if (t === '--url') {
+        i++
+        if (i < tokens.length) newUrl = tokens[i]
+      } else if (/^https?:\/\//i.test(t)) {
+        // 裸的 URL token，且当前不在某个 flag 等待值的位置
+        if (!newUrl) newUrl = t
+      } else if (t === '-X' || t === '--request' || t === '-A' || t === '--user-agent'
+        || t === '-b' || t === '--cookie' || t === '-H' || t === '--header'
+        || t === '-e' || t === '--referer' || t === '--data' || t === '-d'
+        || t === '-G' || t === '--get' || t === '-I' || t === '--head'
+        || t === '-s' || t === '--silent' || t === '-L' || t === '--location'
+        || t === '-v' || t === '--verbose' || t === '--insecure' || t === '-k') {
+        // flag：-X -A -b -H -e 带值；-G -I -s -L -v -k 是开关
+        switch (t) {
+          case '-A':
+          case '--user-agent':
+            i++
+            if (i < tokens.length) newUA = tokens[i]
+            break
+          case '-b':
+          case '--cookie': {
+            i++
+            if (i < tokens.length) this.splitCookiesInto(tokens[i], newCookies)
+            break
+          }
+          case '-H':
+          case '--header': {
+            i++
+            if (i < tokens.length) {
+              const h = tokens[i]
+              const m = h.match(/^([^:]+):\s*(.*)$/)
+              if (m) {
+                const name = m[1]!.trim()
+                const value = m[2]!.trim()
+                // Cookie 和 User-Agent 单独拎出来
+                if (name.toLowerCase() === 'cookie') {
+                  this.splitCookiesInto(value, newCookies)
+                } else if (name.toLowerCase() === 'user-agent' && !newUA) {
+                  newUA = value
+                } else {
+                  newHeaders.push({ key: name, value })
+                }
+              } else {
+                // 没有冒号的 header 行，原样放进去
+                newHeaders.push({ key: h.trim(), value: '' })
+              }
+            }
+            break
+          }
+          // -X / --request、--data / -d、-e / --referer 等我们不关心的 flag
+          default:
+            // 如果这个 flag 带值就跳过下一个 token
+            if (['-X', '--request', '-e', '--referer', '--data', '-d', '--data-binary', '--data-urlencode'].includes(t)) {
+              i++
+            }
+            break
+        }
+      }
+      // 其他 token 忽略
+
+      i++
+    }
+
+    // —— 没拿到 URL 也算解析成功，但提示用户 ——
+    if (!newUrl) return '未在 curl 中识别到 URL'
+
+    // —— 应用到节点 ——
+    // 只在解析到新 UA 时覆盖；否则保持原值
+    if (newUA) this.userAgent = newUA
+    this.urlTemplate = newUrl
+    this.headers = newHeaders
+    this.cookies = newCookies
+    // 确保 URL 里的占位符（不太可能，但保险）不会触发重算报错
+    this.recompute()
+    this.notifyChanged()
+    return null
+  }
+
+  /**
+   * 把 cookie 字符串 "a=1; b=2; c" 拆进 out 数组（不会清空 out）。
+   */
+  private splitCookiesInto(cookieStr: string, out: KV[]): void {
+    cookieStr
+      .split(';')
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .forEach((pair) => {
+        const eq = pair.indexOf('=')
+        if (eq < 0) {
+          out.push({ key: pair, value: '' })
+        } else {
+          out.push({ key: pair.slice(0, eq).trim(), value: pair.slice(eq + 1).trim() })
+        }
+      })
+  }
+
+  /**
+   * 简易 shell 分词器：处理 'single' / "double" / `backtick` 引号、\ 转义、行尾 \ 续行。
+   * 只覆盖 curl 复制粘贴场景，不追求 100% POSIX 兼容。
+   */
+  private tokenizeCurl(raw: string): string[] {
+    // 行尾 \ + 换行 → 去掉（curl 多行续行）
+    const src = raw.replace(/\\[ \t]*\r?\n/g, ' ')
+    const out: string[] = []
+    let buf = ''
+    let inSingle = false
+    let inDouble = false
+    let inBacktick = false
+    let i = 0
+
+    const isQuoteStart = (c: string): boolean => {
+      return !inSingle && !inDouble && !inBacktick
+        && (c === "'" || c === '"' || c === '`')
+    }
+
+    while (i < src.length) {
+      const c = src[i]!
+
+      if (isQuoteStart(c)) {
+        // 进入引号（吃掉引号字符本身）
+        if (c === "'") inSingle = true
+        else if (c === '"') inDouble = true
+        else inBacktick = true
+        i++
+        continue
+      }
+
+      if (inSingle && c === "'") {
+        inSingle = false
+        i++
+        continue
+      }
+      if (inDouble && c === '"') {
+        inDouble = false
+        i++
+        continue
+      }
+      if (inBacktick && c === '`') {
+        inBacktick = false
+        i++
+        continue
+      }
+
+      // 反斜杠转义：引号内保留 \ 后的字符；引号外只在 \" \' \\ \$ \` 等少数场景转义
+      if (c === '\\' && i + 1 < src.length) {
+        const next = src[i + 1]!
+        if (inSingle) {
+          // 单引号里除了单引号本身什么都不转义，\ 是字面量
+          buf += c
+        } else {
+          buf += next
+          i += 2
+          continue
+        }
+        i++
+        continue
+      }
+
+      // 空白 + 不在引号内 → token 边界
+      if (!inSingle && !inDouble && !inBacktick && /\s/.test(c)) {
+        if (buf.length > 0) {
+          out.push(buf)
+          buf = ''
+        }
+        i++
+        continue
+      }
+
+      buf += c
+      i++
+    }
+
+    if (buf.length > 0) out.push(buf)
+    return out
+  }
+
   /** 追加一个输入端口 */
   addInputPort(): void {
     this.portSeq += 1

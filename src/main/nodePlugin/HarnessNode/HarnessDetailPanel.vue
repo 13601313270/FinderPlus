@@ -36,6 +36,16 @@ function onClearHistory() {
   nodeRef.value?.clearHistory()
 }
 
+/** 手动触发一次（无论 autoCall 开不开） */
+function onManualTrigger() {
+  nodeRef.value?.manualTrigger()
+}
+
+/** 停止当前运行 */
+function onCancelRun() {
+  nodeRef.value?.cancelRun()
+}
+
 // 自动调用
 const autoCall = ref(false)
 function onToggleAutoCall(e: Event) {
@@ -262,7 +272,7 @@ function extractText(content: string | Array<{ type: string; [k: string]: unknow
         v-model="localSystem"
         class="textarea textarea--system"
         placeholder="System"
-        rows="1"
+        rows="5"
         @input="(e) => onSystemInput((e.target as HTMLTextAreaElement).value)"
       />
       <textarea
@@ -329,6 +339,27 @@ function extractText(content: string | Array<{ type: string; [k: string]: unknow
         </div>
       </template>
     </div>
+
+    <!-- ── 手动触发一次 ── -->
+    <div class="detail-panel__section">
+      <label class="detail-panel__label">运行</label>
+      <div class="detail-panel__toggles">
+        <button
+          class="detail-panel__btn detail-panel__btn--primary"
+          type="button"
+          :disabled="status === 'loading' || !hasModel"
+          @click="onManualTrigger"
+        >
+          {{ status === 'loading' ? t('loading') : '执行' }}
+        </button>
+        <button
+          v-if="status === 'loading'"
+          class="detail-panel__btn detail-panel__btn--danger"
+          type="button"
+          @click="onCancelRun"
+        >■ 停止</button>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -384,6 +415,31 @@ function extractText(content: string | Array<{ type: string; [k: string]: unknow
   border: 1px solid #fecaca;
   margin-left: 4px;
   &:hover { background: #fee2e2; }
+}
+
+// ── 按钮（手动触发/停止） ──
+.detail-panel__btn {
+  all: unset;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 500;
+  padding: 6px 14px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  transition: background 0.12s, color 0.12s;
+
+  &--primary {
+    background: #2563eb;
+    color: #fff;
+    &:hover:not(:disabled) { background: #1d4ed8; }
+    &:disabled { cursor: not-allowed; background: #93c5fd; }
+  }
+
+  &--danger {
+    background: #dc2626;
+    color: #fff;
+    &:hover:not(:disabled) { background: #b91c1c; }
+  }
 }
 
 // ── 用户决策模式 ──

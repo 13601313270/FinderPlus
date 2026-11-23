@@ -28,8 +28,6 @@ interface Props {
   helpTitle?: string
   /** 设为 true 则不渲染 help 按钮 */
   hideHelp?: boolean
-  /** 拖拽处理器覆盖。不传则用 NodeShell/NodeWire provide 的 nodeStartDrag */
-  dragHandler?: (e: PointerEvent) => void
   /** justify-content，默认 'space-between' */
   justify?: 'space-between' | 'center' | 'flex-start'
   /** 内边距，默认 '4px 0' */
@@ -68,7 +66,7 @@ const nodeDisplayName = inject<ComputedRef<string> | Ref<string>>('nodeDisplayNa
 
 /** 最终生效的拖拽处理器：显式传入优先，否则用注入的 */
 const effectiveDrag = (e: PointerEvent) => {
-  const h = props.dragHandler ?? injectedDrag
+  const h = injectedDrag
   h?.(e)
 }
 

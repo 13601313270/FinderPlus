@@ -148,6 +148,10 @@ function onStopClick() {
   harnessNode.value?.cancelRun()
 }
 
+function onManualTrigger() {
+  harnessNode.value?.manualTrigger()
+}
+
 /**
  * 子节点卡片被拖走：pointerdown 时先从 HarnessNode 释放（containerNode 清除 →
  * App.vue filter 放行 → 子节点在画布上可见），然后手动启动 pointer 链路。
@@ -438,9 +442,21 @@ function onToolDropCancel() {
       </template>
     </div>
 
-    <!-- ── 取消按钮（只有 loading 时出现） ── -->
-    <div v-if="status === 'loading'" class="footer">
-      <button class="btn btn--danger" type="button" @click="onStopClick">{{ t('stop') }}</button>
+    <!-- ── 底部操作栏 ── -->
+    <div class="footer">
+      <button
+        v-if="status === 'loading'"
+        class="btn btn--danger"
+        type="button"
+        @click="onStopClick"
+      >{{ t('stop') }}</button>
+      <button
+        v-else
+        class="btn btn--primary"
+        type="button"
+        :disabled="!hasModel"
+        @click="onManualTrigger"
+      >执行</button>
     </div>
 
     <!-- ── resize handle（右下角） ── -->

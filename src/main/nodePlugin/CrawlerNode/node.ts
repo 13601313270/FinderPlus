@@ -727,6 +727,7 @@ export class CrawlerNode extends Node {
       // eslint-disable-next-line no-console
       console.log('[CrawlerNode] commit rawHtmlOutput', { len: result.rawHtml?.length ?? 0, edgeCount: this.rawHtmlOutput.edges.size })
       this.rawHtmlOutput.commit(rawValue)
+      this.completeRun()
     } else {
       this.status = 'error'
       this.lastStatus = 0
@@ -735,6 +736,7 @@ export class CrawlerNode extends Node {
       this.lastResultsPreview = ''
       // eslint-disable-next-line no-console
       console.error('[CrawlerNode] scrape FAILED:', result.error)
+      this.failRun()
     }
     this.notifyChanged()
   }

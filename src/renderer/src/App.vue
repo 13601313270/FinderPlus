@@ -8,7 +8,6 @@ import { FileNode } from '../../main/nodePlugin/FileNode/node'
 import { FileInfoNode } from '../../main/nodePlugin/FileInfoNode/node'
 import { FolderNode } from '../../main/nodePlugin/FolderNode/node'
 import { HarnessNode } from '../../main/nodePlugin/HarnessNode/node'
-import { ProxyNode } from '../../main/nodePlugin/ProxyNode/node'
 import { ContainerNode } from '../../main/engine/node/ContainerNode'
 import { viewport, panViewport, zoomViewportAt, screenToWorld, setCanvasContainer, centerViewportOn, getCanvasContainer } from '@renderer/canvas/viewport'
 

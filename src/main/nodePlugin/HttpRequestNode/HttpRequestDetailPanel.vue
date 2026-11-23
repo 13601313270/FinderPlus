@@ -43,6 +43,51 @@ const hasUrl = computed(() => urlTemplate.value.trim().length > 0)
 
 let offChanged: (() => void) | undefined
 
+// —— curl 导入相关状态 ——
+const curlOpen = ref(false)
+const curlText = ref('')
+const curlMsg = ref<{ ok: boolean; text: string } | null>(null)
+const curlTextarea = ref<HTMLTextAreaElement | null>(null)
+
+function openCurl(): void {
+  curlText.value = ''
+  curlMsg.value = null
+  curlOpen.value = true
+  setTimeout(() => curlTextarea.value?.focus(), 50)
+}
+
+function closeCurl(): void {
+  curlOpen.value = false
+  curlText.value = ''
+  curlMsg.value = null
+}
+
+function doImportCurl(): void {
+  const node = httpNode.value
+  if (!node) return
+  const text = curlText.value.trim()
+  if (!text) {
+    curlMsg.value = { ok: false, text: 'curl 命令不能为空' }
+    return
+  }
+  const src = text.replace(/^\$\s*/, '')
+  const err = node.importFromCurl(src)
+  if (err) {
+    curlMsg.value = { ok: false, text: err }
+  } else {
+    closeCurl()
+  }
+}
+
+// curl 弹窗内全局 ESC 关闭（遮罩点击也会关闭）
+function onCurlKeydown(e: KeyboardEvent): void {
+  if (!curlOpen.value) return
+  if (e.key === 'Escape') {
+    e.preventDefault()
+    closeCurl()
+  }
+}
+
 onMounted(() => {
   const node = httpNode.value
   if (!node) return
@@ -50,10 +95,12 @@ onMounted(() => {
   offChanged = node.onChanged(() => {
     if (httpNode.value) sync(httpNode.value)
   })
+  window.addEventListener('keydown', onCurlKeydown)
 })
 
 onUnmounted(() => {
   offChanged?.()
+  window.removeEventListener('keydown', onCurlKeydown)
 })
 
 function sync(node: HttpRequestNode): void {
@@ -158,7 +205,10 @@ function onSend(): void { httpNode.value?.run() }
 
     <!-- URL 输入 -->
     <div class="detail-panel__section">
-      <label class="detail-panel__label">URL</label>
+      <div class="detail-panel__url-row">
+        <label class="detail-panel__label">URL</label>
+        <button class="detail-panel__link-btn" type="button" @click="openCurl">← 从 curl 导入</button>
+      </div>
       <input
         class="detail-panel__url"
         type="text"
@@ -257,6 +307,41 @@ function onSend(): void { httpNode.value?.run() }
     </button>
 
   </div>
+
+  <!-- curl 导入弹窗（Teleport 到 body，避免被面板 overflow 裁切） -->
+  <Teleport to="body">
+    <Transition name="curl-fade">
+      <div v-if="curlOpen" class="curl-mask" @click="closeCurl">
+        <div class="curl-dialog" role="dialog" aria-modal="true" @click.stop>
+          <div class="curl-header">
+            <h3 class="curl-title">从 curl 命令导入</h3>
+            <button class="curl-close" type="button" @click="closeCurl" aria-label="关闭">✕</button>
+          </div>
+          <p class="curl-hint">粘入浏览器复制的完整 curl，自动回填 URL / 方法 / Headers / Body / Cookie / User-Agent</p>
+          <textarea
+            ref="curlTextarea"
+            class="curl-textarea"
+            rows="10"
+            v-model="curlText"
+            spellcheck="false"
+            placeholder="curl 'https://api.example.com/data' -H 'accept: application/json' -d '{...}'"
+            @keydown.esc.prevent="closeCurl"
+          />
+          <div class="curl-footer">
+            <span v-if="curlMsg" class="curl-msg"
+              :class="{ 'curl-msg--ok': curlMsg.ok, 'curl-msg--err': !curlMsg.ok }">
+              {{ curlMsg.text }}
+            </span>
+            <div class="curl-footer-right">
+              <button class="curl-btn curl-btn--ghost" type="button" @click="closeCurl">取消</button>
+              <button class="curl-btn curl-btn--primary" type="button" :disabled="!httpNode"
+                @click="doImportCurl">解析并回填</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </Transition>
+  </Teleport>
 </template>
 
 <style scoped lang="less">
@@ -528,5 +613,178 @@ function onSend(): void { httpNode.value?.run() }
       background: #93c5fd;
     }
   }
+
+  // —— URL 标题行（含 curl 链接） ——
+  &__url-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  &__link-btn {
+    all: unset;
+    cursor: pointer;
+    font-size: 12px;
+    color: #2563eb;
+    font-weight: 500;
+    padding: 2px 0;
+
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+}
+
+// —— curl 导入弹窗 ——
+.curl-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: rgba(17, 24, 39, 0.55);
+  backdrop-filter: blur(2px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.curl-dialog {
+  width: min(680px, 90vw);
+  max-height: 80vh;
+  display: flex;
+  flex-direction: column;
+  background: #ffffff;
+  border-radius: 14px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.18), 0 2px 6px rgba(0, 0, 0, 0.08);
+  overflow: hidden;
+}
+
+.curl-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 20px 4px;
+}
+
+.curl-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: #111827;
+}
+
+.curl-close {
+  all: unset;
+  cursor: pointer;
+  width: 28px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  color: #9ca3af;
+  border-radius: 6px;
+  transition: background 0.12s, color 0.12s;
+
+  &:hover {
+    background: #f3f4f6;
+    color: #374151;
+  }
+}
+
+.curl-hint {
+  margin: 0 20px 10px;
+  font-size: 12px;
+  color: #6b7280;
+  line-height: 1.5;
+}
+
+.curl-textarea {
+  flex: 1 1 auto;
+  margin: 0 20px;
+  padding: 10px 12px;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  font-size: 13px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  line-height: 1.55;
+  resize: none;
+  min-height: 240px;
+  max-height: 50vh;
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+
+  &:focus {
+    border-color: #2563eb;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+  }
+}
+
+.curl-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 20px 16px;
+  gap: 12px;
+}
+
+.curl-footer-right {
+  display: flex;
+  gap: 8px;
+}
+
+.curl-msg {
+  font-size: 12px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.curl-msg--ok {
+  color: #059669;
+}
+
+.curl-msg--err {
+  color: #dc2626;
+}
+
+.curl-btn {
+  all: unset;
+  cursor: pointer;
+  padding: 7px 16px;
+  font-size: 13px;
+  border-radius: 7px;
+  transition: background 0.12s ease, color 0.12s ease;
+
+  &--ghost {
+    color: #6b7280;
+
+    &:hover {
+      background: #f3f4f6;
+      color: #374151;
+    }
+  }
+
+  &--primary {
+    background: #2563eb;
+    color: #fff;
+    font-weight: 500;
+
+    &:hover:not(:disabled) {
+      background: #1d4ed8;
+    }
+
+    &:disabled {
+      cursor: not-allowed;
+      background: #93c5fd;
+    }
+  }
+}
+
+.curl-fade-enter-active,
+.curl-fade-leave-active {
+  transition: opacity 0.15s ease;
+}
+
+.curl-fade-enter-from,
+.curl-fade-leave-to {
+  opacity: 0;
 }
 </style>

@@ -345,6 +345,195 @@ export class HttpRequestNode extends Node {
     this.setHeaders(next)
   }
 
+  /**
+   * 从一条 curl 命令字符串导入配置。
+   * 成功返回 null；失败返回错误提示。会自动回填：
+   * - URL（模板）
+   * - HTTP 方法（-X；若有 -d 无 -X 则默认 POST）
+   * - Headers（-H 列表；Cookie/User-Agent/Referer 分别从 -b/-A/-e 合并进来）
+   * - Body（-d / --data / --data-raw / --data-binary；--json 会额外加 Content-Type: application/json）
+   * - -G 模式下 -d 内容拼到 URL query string
+   *
+   * 支持的 curl 语法：
+   * - curl URL / curl --url URL / curl -X GET URL
+   * - -H / --header 'Name: Value'
+   * - -b / --cookie 'a=1; b=2'
+   * - -A / --user-agent '...'
+   * - -e / --referer '...'
+   * - -d / --data / --data-raw / --data-binary / --data-urlencode '...'
+   * - --json '{...}'（curl 7.82+；自动加 Content-Type/Accept 为 application/json）
+   * - -G / --get（把 -d 内容转到 URL query string）
+   * - 单引号 / 双引号 / 反引号 / 反斜杠转义 / 多行反斜杠续行
+   */
+  importFromCurl(raw: string): string | null {
+    const tokens = tokenizeCurl(raw)
+    if (tokens.length === 0) return 'curl 命令为空'
+
+    let newUrl = ''
+    let newMethod: HttpMethod | null = null
+    const newHeaders: HeaderEntry[] = []
+    let newBody: string | null = null
+    let cookieHeader = ''
+    let uaHeader = ''
+    let refererHeader = ''
+    const dataParts: string[] = []
+    let dataAsQuery = false // -G 模式
+    let jsonMode = false   // --json 模式
+
+    let i = 0
+    while (i < tokens.length) {
+      const t = tokens[i]
+
+      // —— URL ——
+      if (t === '--url') {
+        i++
+        if (i < tokens.length) newUrl = tokens[i]!
+      } else if (/^https?:\/\//i.test(t)) {
+        if (!newUrl) newUrl = t!
+      } else if (t === '-X' || t === '--request'
+        || t === '-H' || t === '--header'
+        || t === '-b' || t === '--cookie'
+        || t === '-A' || t === '--user-agent'
+        || t === '-e' || t === '--referer'
+        || t === '-d' || t === '--data' || t === '--data-raw'
+        || t === '--data-binary' || t === '--data-urlencode'
+        || t === '--json'
+        || t === '-G' || t === '--get'
+        || t === '-I' || t === '--head'
+        || t === '-s' || t === '--silent' || t === '-L' || t === '--location'
+        || t === '-v' || t === '--verbose' || t === '--insecure' || t === '-k') {
+        switch (t) {
+          case '-X':
+          case '--request': {
+            i++
+            if (i < tokens.length) {
+              const m = tokens[i]!.toUpperCase() as HttpMethod
+              if (ALL_METHODS.includes(m)) newMethod = m
+            }
+            break
+          }
+          case '-H':
+          case '--header': {
+            i++
+            if (i < tokens.length) {
+              const h = tokens[i]!
+              const m = h.match(/^([^:]+):\s*(.*)$/)
+              if (m) {
+                const name = m[1]!.trim()
+                const value = m[2]!.trim()
+                // Cookie / User-Agent / Referer 单独拎出来，避免用户在 header 里重复设
+                if (name.toLowerCase() === 'cookie') {
+                  cookieHeader = value
+                } else if (name.toLowerCase() === 'user-agent') {
+                  uaHeader = value
+                } else if (name.toLowerCase() === 'referer') {
+                  refererHeader = value
+                } else {
+                  newHeaders.push({ key: name, value })
+                }
+              } else {
+                newHeaders.push({ key: h.trim(), value: '' })
+              }
+            }
+            break
+          }
+          case '-b':
+          case '--cookie':
+            i++
+            if (i < tokens.length) cookieHeader = tokens[i]!
+            break
+          case '-A':
+          case '--user-agent':
+            i++
+            if (i < tokens.length) uaHeader = tokens[i]!
+            break
+          case '-e':
+          case '--referer':
+            i++
+            if (i < tokens.length) refererHeader = tokens[i]!
+            break
+          case '-d':
+          case '--data':
+          case '--data-raw':
+          case '--data-binary':
+          case '--data-urlencode':
+            i++
+            if (i < tokens.length) dataParts.push(tokens[i]!)
+            break
+          case '--json':
+            i++
+            if (i < tokens.length) {
+              dataParts.push(tokens[i]!)
+              jsonMode = true
+            }
+            break
+          case '-G':
+          case '--get':
+            dataAsQuery = true
+            break
+          case '-I':
+          case '--head':
+            if (!newMethod) newMethod = 'HEAD'
+            break
+          default:
+            // 其他不关心的 flag，带值的跳过下一个 token
+            if (['-X', '--request', '-e', '--referer', '-A', '--user-agent',
+              '-b', '--cookie', '-H', '--header',
+              '-d', '--data', '--data-raw', '--data-binary', '--data-urlencode',
+              '--json', '--url'].includes(t)) {
+              i++
+            }
+            break
+        }
+      }
+
+      i++
+    }
+
+    // —— 没拿到 URL 也算解析成功，但提示用户 ——
+    if (!newUrl) return '未在 curl 中识别到 URL'
+
+    // —— -G 模式：把 -d 内容拼到 URL query string，不进 body ——
+    let finalUrl = newUrl
+    if (dataAsQuery && dataParts.length > 0) {
+      const query = dataParts.join('&')
+      const sep = finalUrl.includes('?') ? '&' : '?'
+      finalUrl = finalUrl + sep + query
+      dataParts.length = 0 // 不进 body
+      // -G 默认 GET
+      if (!newMethod) newMethod = 'GET'
+    }
+
+    // —— 多段 body 用 & 拼接（和浏览器 fetch 行为一致） ——
+    if (dataParts.length > 0) {
+      newBody = dataParts.join('&')
+      // 有 body 没显式 method → 默认 POST
+      if (!newMethod) newMethod = 'POST'
+    }
+
+    // —— 合并 UA / Cookie / Referer 到 headers ——
+    if (uaHeader) newHeaders.push({ key: 'User-Agent', value: uaHeader })
+    if (cookieHeader) newHeaders.push({ key: 'Cookie', value: cookieHeader })
+    if (refererHeader) newHeaders.push({ key: 'Referer', value: refererHeader })
+
+    // —— --json 模式：用户没手动设 Content-Type / Accept 的话自动补 ——
+    if (jsonMode) {
+      const hasCT = newHeaders.some(h => h.key.toLowerCase() === 'content-type')
+      const hasAccept = newHeaders.some(h => h.key.toLowerCase() === 'accept')
+      if (!hasCT) newHeaders.push({ key: 'Content-Type', value: 'application/json' })
+      if (!hasAccept) newHeaders.push({ key: 'Accept', value: 'application/json' })
+    }
+
+    // —— 应用到节点 ——
+    if (newMethod) this.method = newMethod
+    this.urlTemplate = finalUrl
+    this.headers = newHeaders
+    if (newBody !== null) this.bodyText = newBody
+    this.recompute()
+    this.notifyChanged()
+    return null
+  }
+
   /** 设置请求体文本 */
   setBodyText(text: string): void {
     if (text === this.bodyText) return
@@ -859,4 +1048,84 @@ function buildMultipartBody(parts: MultipartFilePart[]): { buffer: ArrayBuffer; 
   }
 
   return { buffer: out.buffer.slice(out.byteOffset, out.byteOffset + out.byteLength), boundary }
+}
+
+/**
+ * 简易 shell 分词器：处理 'single' / "double" / `backtick` 引号、\ 转义、行尾 \ 续行。
+ * 只覆盖 curl 复制粘贴场景，不追求 100% POSIX 兼容。
+ */
+function tokenizeCurl(raw: string): string[] {
+  // 行尾 \ + 换行 → 去掉（curl 多行续行）
+  const src = raw.replace(/\\[ \t]*\r?\n/g, ' ')
+  const out: string[] = []
+  let buf = ''
+  let inSingle = false
+  let inDouble = false
+  let inBacktick = false
+  let i = 0
+
+  const isQuoteStart = (c: string): boolean => {
+    return !inSingle && !inDouble && !inBacktick
+      && (c === "'" || c === '"' || c === '`')
+  }
+
+  while (i < src.length) {
+    const c = src[i]!
+
+    if (isQuoteStart(c)) {
+      // 进入引号（吃掉引号字符本身）
+      if (c === "'") inSingle = true
+      else if (c === '"') inDouble = true
+      else inBacktick = true
+      i++
+      continue
+    }
+
+    if (inSingle && c === "'") {
+      inSingle = false
+      i++
+      continue
+    }
+    if (inDouble && c === '"') {
+      inDouble = false
+      i++
+      continue
+    }
+    if (inBacktick && c === '`') {
+      inBacktick = false
+      i++
+      continue
+    }
+
+    // 反斜杠转义：引号内保留 \ 后的字符；引号外只在 \" \' \\ \$ \` 等少数场景转义
+    if (c === '\\' && i + 1 < src.length) {
+      const next = src[i + 1]!
+      if (inSingle) {
+        // 单引号里除了单引号本身什么都不转义，\ 是字面量
+        buf += c
+      } else {
+        buf += next
+        i += 2
+        continue
+      }
+      i++
+      continue
+    }
+
+    // 空白 + 不在引号内 → token 边界
+    if (!inSingle && !inDouble && !inBacktick && /\s/.test(c)) {
+      if (buf.length > 0) {
+        out.push(buf)
+        buf = ''
+      }
+      i++
+      continue
+    }
+
+    buf += c
+    i++
+  }
+
+  if (buf.length > 0) out.push(buf)
+  return out
 }

@@ -235,7 +235,7 @@ function onResizeEnd(): void {
       <NodePorts :node-id="node.id" :node="node" side="calls" :dirty-ids="dirtyInputPortIds"
         :hide-label="minimized || !showPortLabel" />
     </div>
-    <div v-if="!minimized" class="ports-col" style="right: 20px" :hide-label="true">
+    <div v-if="!minimized" class="ports-col" style="right: 20px;align-items: end;" :hide-label="true">
       <NodePorts :node-id="node.id" :node="node" side="callback" :hide-label="minimized || !showPortLabel" />
     </div>
     <!-- 中间内容区：最小化 → 80×80 图标 + 还原按钮；正常态 → node-body + render.vue -->
@@ -354,6 +354,7 @@ function onResizeEnd(): void {
     // 锚在 shell 左边缘的外侧：ports-col 的右边 = shell 的左边
     right: 100%;
     left: auto;
+    align-items: end;
   }
 
   &--right {

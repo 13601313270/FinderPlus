@@ -4,10 +4,10 @@ import { ImgFileValue } from '../../engine/data/ImgFileValue'
 import { JsonValue } from '../../engine/data/JsonValue'
 import { NumberValue } from '../../engine/data/NumberValue'
 import { StringValue } from '../../engine/data/StringValue'
-import { InputPort } from '../../engine/port/InputPort'
+import { ContainerNode } from '../../engine/node/ContainerNode'
 import type { InputPortChangeSource } from '../../engine/node/Node'
+import { InputPort } from '../../engine/port/InputPort'
 import { OutputPort } from '../../engine/port/OutputPort'
-import { Node } from '../../engine/node/Node'
 
 /** ProxyNode 可选的数据类型（与 BufferNode 完全一致） */
 export type Kind = 'number' | 'string' | 'bool' | 'file' | 'imgfile' | 'json'
@@ -28,10 +28,6 @@ const ALL_KINDS: readonly Kind[] = ['number', 'string', 'bool', 'file', 'imgfile
 /** 默认新建端口的类型 */
 const DEFAULT_KIND: Kind = 'number'
 
-const NODE_WIDTH = 500
-const BASE_HEIGHT = 60
-const PER_PORT_HEIGHT = 34
-
 /** 端口最小数量 */
 const MIN_PORT_COUNT = 1
 
@@ -45,8 +41,10 @@ const MIN_PORT_COUNT = 1
  *
  * 切换端口类型是破坏性操作：旧端口被移除时自动断边（同 BufferNode），
  * 运行时连线不会自动恢复，需用户重新连接。
+ *
+ * 容器能力（收养子节点 / 拖拽接受 / 持久化 / 销毁前释放）全部继承自 ContainerNode。
  */
-export class ProxyNode extends Node {
+export class ProxyNode extends ContainerNode {
   static readonly TYPE = 'proxy'
   readonly type = ProxyNode.TYPE
 
@@ -56,14 +54,12 @@ export class ProxyNode extends Node {
   /** 每个输出端口的类型，下标与 outputPorts 一一对应 */
   private outputKinds: Kind[]
 
-  /** 已收养的子节点列表（容器能力，复用 FolderNode 语义） */
-  readonly children: Node[] = []
-
-  /** 恢复收尾前暂存的待收养子节点 id */
-  private pendingChildIds: string[] = []
-
   constructor(id: string, initialInputCount = MIN_PORT_COUNT, initialOutputCount = MIN_PORT_COUNT) {
     super(id)
+    this.minBox = [120, 100]
+    this.nodeWidth = 500
+    this.baseHeight = 60
+    this.perPortHeight = 34
     const inputCount = Math.max(MIN_PORT_COUNT, initialInputCount)
     const outputCount = Math.max(MIN_PORT_COUNT, initialOutputCount)
     this.inputKinds = new Array(inputCount).fill(DEFAULT_KIND)
@@ -77,105 +73,9 @@ export class ProxyNode extends Node {
     this.updateBox()
   }
 
-  isPositionAcceptFileDrop(_relativeX: number, _relativeY: number): boolean {
-    if (this.minimized) return false
-    return true
-  }
-
-  async onFileDrop(sourcePath: string): Promise<void> {
-    // 复用 FolderNode 的扩展名注册表 → 构造对应文件节点 → 收养
-    const { resolveByExtension } = await import('../index')
-    const dot = sourcePath.lastIndexOf('.')
-    const ext = dot >= 0 ? sourcePath.slice(dot).toLowerCase() : ''
-    const manifest = resolveByExtension(ext)
-    if (!manifest) return
-
-    // 让 App 层正常处理文件复制后构造（ProxyNode 自己不碰 IPC）
-    // 这里只做收养入口：App 会在它的 onCanvasDrop 里构造子节点后调 adoptNode
-  }
-
-  // —— 容器：子节点收养 / 释放 ——
-
-  /** 把已有节点收养进 ProxyNode。position 由调用方保证已是局部坐标，本方法不做转换 */
-  adoptNode(child: Node): void {
-    if (child === this) return
-    if (child.containerNode) return // 已被收养（含被本 ProxyNode 收养过）
-    if (this.isDescendant(child)) return // 把祖先收养进自己 = 成环，拒绝
-
-    child.containerNode = this
-    this.children.push(child)
-    this.sceneRef?.notifyChanged()
-    this.notifyChanged()
-  }
-
-  /** 释放子节点回画布：补世界坐标清归属，原地保留 */
-  removeChild(child: Node): void {
-    const idx = this.children.indexOf(child)
-    if (idx < 0) return
-    this.children.splice(idx, 1)
-    const [wx, wy] = this.worldPosition
-    const [lx, ly] = child.position
-    child.setPosition(wx + lx, wy + ly)
-    child.containerNode = undefined
-    this.sceneRef?.notifyChanged()
-    this.notifyChanged()
-  }
-
-  /** 恢复收尾：按 pendingChildIds 收养 */
-  adoptAllChildren(): void {
-    const scene = this.sceneRef
-    if (!scene) {
-      // scene 还没注入，只能暂存（理论上 App 层 bootstrapScene 调这个时 scene 已就绪）
-      return
-    }
-    for (const id of this.pendingChildIds) {
-      const child = scene.getNode(id)
-      if (child && child !== this) this.adoptNode(child)
-    }
-    this.pendingChildIds = []
-  }
-
-  /** child 是否在我的祖先链里（收养它会成环） */
-  private isDescendant(child: Node): boolean {
-    let cur: Node | undefined = this.containerNode
-    while (cur) {
-      if (cur === child) return true
-      cur = cur.containerNode
-    }
-    return false
-  }
-
-  /** 接受所有未被收养、且不会成环的节点（mini 状态不接受） */
-  isPositionAcceptNodeDrop(source: Node): boolean {
-    if (this.minimized) return false
-    if (source.containerNode) return false
-    if (this.isDescendant(source)) return false
-    return true
-  }
-
-  /** 节点 drop 结算：世界坐标 → 局部坐标，保持落点 */
-  onNodeDrop(source: Node, _startPos: readonly [number, number]): boolean {
-    if (!this.isPositionAcceptNodeDrop(source)) return false
-    const [swx, swy] = source.worldPosition
-    const [fwx, fwy] = this.worldPosition
-    source.setPosition(swx - fwx, swy - fwy)
-    this.adoptNode(source)
-    return true
-  }
-
-  /**
-   * 当子节点运行错误的时候回调
-   */
-  onChildRunError(node: Node, error: string) {
-    console.log('子节点运行错误', node, error)
-    this.failRun()
-  }
-
-  /** 钳制最小框：ProxyNode 作为容器需要足够大才能放子节点 */
-  override setBox(width: number, height: number): void {
-    const MIN_W = 120
-    const MIN_H = 100
-    super.setBox(Math.max(MIN_W, Math.round(width)), Math.max(MIN_H, Math.round(height)))
+  async onFileDrop(_sourcePath: string): Promise<void> {
+    // ProxyNode 自己不碰 IPC，文件复制/构造由 App 层 onCanvasDrop 处理后调 adoptNode。
+    // 保留 override 以避免基类被调用——即使不做事，也明确表达"我是容器，我接受文件"的意图。
   }
 
   // —— 渲染层读的状态 ——
@@ -348,21 +248,19 @@ export class ProxyNode extends Node {
     }
   }
 
-  /** 按当前端口数量更新内容区高度 */
+  /** 按当前端口数量更新内容区高度（委托基类） */
   private updateBox(): void {
     const maxCount = Math.max(this.inputKinds.length, this.outputKinds.length)
-    this.setBox(NODE_WIDTH, BASE_HEIGHT + maxCount * PER_PORT_HEIGHT)
+    this.updateBoxByPortCount(maxCount)
   }
 
-  // —— 持久化 ——
+  // —— 持久化（基类 ContainerNode 自动处理 box + childIds） ——
 
   getSaveDataByState(): Record<string, unknown> {
     return {
       ...super.getSaveDataByState(),
       inputKinds: [...this.inputKinds],
-      outputKinds: [...this.outputKinds],
-      childIds: this.children.map((c) => c.id),
-      box: this.box as readonly [number, number]
+      outputKinds: [...this.outputKinds]
     }
   }
 
@@ -444,22 +342,8 @@ export class ProxyNode extends Node {
       this.notifyChanged()
     }
 
-    // —— 容器：box + childIds ——
-    const box = state.box as [number, number] | undefined
-    if (box !== undefined) this.setBox(box[0], box[1])
-
-    const ids = state.childIds
-    if (Array.isArray(ids)) {
-      this.pendingChildIds = ids.filter((x): x is string => typeof x === 'string')
-    }
-  }
-
-  /** 销毁前批量释放子节点回画布，避免子节点丢失 */
-  override beforeDestroy(): void {
-    // 先释放，保证 super.beforeDestroy 不会让 scene 把已消失的子节点也当孤儿处理
-    while (this.children.length > 0) {
-      this.removeChild(this.children[this.children.length - 1])
-    }
-    super.beforeDestroy()
+    // 所有 rebuild / 自动撑高操作完成后，恢复用户持久化保存的 box
+    // （基类 initStateBySaveData 只暂存 pendingBox，不直接 setBox，避免被上方 updateBox 覆盖）
+    this.restoreBox()
   }
 }

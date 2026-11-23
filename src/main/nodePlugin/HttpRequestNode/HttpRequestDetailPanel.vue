@@ -34,7 +34,7 @@ const resolvedHeaders = ref<HeaderEntry[]>([])
 const bodyText = ref('')
 const timeout = ref(15000)
 const inputCount = ref(1)
-const outputMode = ref<'text' | 'image' | 'audio'>('text')
+const outputMode = ref<'text' | 'json' | 'image' | 'audio'>('text')
 const status = ref<'idle' | 'running' | 'done' | 'error'>('idle')
 
 const allowsBody = computed(() => method.value !== 'GET' && method.value !== 'HEAD')
@@ -107,7 +107,7 @@ function onTimeoutInput(e: Event): void {
   if (Number.isFinite(v)) httpNode.value?.setTimeoutMs(v)
 }
 function onOutputModeChange(e: Event): void {
-  httpNode.value?.setOutputMode((e.target as HTMLSelectElement).value as 'text' | 'image' | 'audio')
+  httpNode.value?.setOutputMode((e.target as HTMLSelectElement).value as 'text' | 'json' | 'image' | 'audio')
 }
 function onAddPort(): void { httpNode.value?.addInputPort() }
 function onRemovePort(): void { httpNode.value?.removeLastInputPort() }
@@ -138,6 +138,7 @@ function onSend(): void { httpNode.value?.run() }
           @change="onOutputModeChange"
         >
           <option value="text">{{ t('outputModeText') }}</option>
+          <option value="json">{{ t('outputModeJson') }}</option>
           <option value="image">{{ t('outputModeImage') }}</option>
           <option value="audio">{{ t('outputModeAudio') }}</option>
         </select>

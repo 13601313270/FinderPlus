@@ -1,6 +1,7 @@
 import { AudioFileValue } from '../../engine/data/AudioFileValue'
 import { ImgFileValue } from '../../engine/data/ImgFileValue'
 import { FileValue } from '../../engine/data/FileValue'
+import { JsonValue } from '../../engine/data/JsonValue'
 import { StringValue } from '../../engine/data/StringValue'
 import { base64ToBytes } from '../../engine/data/base64'
 import { djb2 } from '../../engine/data/hash'
@@ -15,8 +16,8 @@ export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'DELETE' | 'PATCH' | 'HEAD'
 /** 请求状态：UI 据此决定按钮可点 / 结果区样式 */
 export type HttpRequestStatus = 'idle' | 'running' | 'done' | 'error'
 
-/** 输出模式：text = 响应体文本；image = 图片文件；audio = 音频文件 */
-export type HttpOutputMode = 'text' | 'image' | 'audio'
+/** 输出模式：text = 响应体文本；json = 响应体解析成 JSON 结构；image = 图片文件；audio = 音频文件 */
+export type HttpOutputMode = 'text' | 'json' | 'image' | 'audio'
 
 /** 单个 header 条目（持久化 & UI 共用） */
 export type HeaderEntry = { key: string; value: string }
@@ -224,8 +225,9 @@ export class HttpRequestNode extends Node {
   /** 根据当前 this.outputMode 重建 textOutput 的 Value 类型（readState 恢复时也需要调） */
   private rebuildOutputPortForMode(): void {
     const newClass = this.outputMode === 'text' ? StringValue
-      : this.outputMode === 'image' ? ImgFileValue
-        : AudioFileValue
+      : this.outputMode === 'json' ? JsonValue
+        : this.outputMode === 'image' ? ImgFileValue
+          : AudioFileValue
     const newPort = new OutputPort('text', newClass, OUTPUT_LABEL)
     this.removeOutput(this._textOutput)
     this._textOutput = newPort
@@ -608,6 +610,18 @@ export class HttpRequestNode extends Node {
       // 按 outputMode 构造对应 Value，commit 到同一个 textOutput（类型已由 setOutputMode 预先对齐）
       if (this.outputMode === 'text') {
         this.textOutput.commit(new StringValue(result.body), { force: true })
+      } else if (this.outputMode === 'json') {
+        // JSON 模式：和 text 一样拿 result.body，额外做一次 JSON.parse 转成结构化对象
+        const parsed = safeJsonParse(result.body)
+        if (parsed.ok) {
+          this.textOutput.commit(new JsonValue(parsed.value), { force: true })
+        } else {
+          // 解析失败 → 也 commit 一个 JsonValue(null)，但错误信息保留在 lastError
+          // 便于下游明确知道"没有有效值"，而不是什么都不出
+          this.textOutput.commit(new JsonValue(), { force: true })
+          this.lastError = `响应体不是合法 JSON：${parsed.message}`
+          this.failRun()
+        }
       } else {
         // image / audio 模式：只有主进程识别为媒体类型响应时才有 bodyBase64
         if (result.bodyBase64) {
@@ -677,7 +691,7 @@ export class HttpRequestNode extends Node {
     if (typeof state.collapsed === 'boolean') {
       this.collapsed = state.collapsed
     }
-    if (state.outputMode === 'text' || state.outputMode === 'image' || state.outputMode === 'audio') {
+    if (state.outputMode === 'text' || state.outputMode === 'json' || state.outputMode === 'image' || state.outputMode === 'audio') {
       this.outputMode = state.outputMode
     }
     // outputMode 恢复后，同步重建 OutputPort 的 Value 类型——端口构造时默认 StringValue，
@@ -773,6 +787,23 @@ function headerListsEqual(a: HeaderEntry[], b: HeaderEntry[]): boolean {
 /** 检查 headers 里是否已有 Content-Type（大小写不敏感） */
 function hasContentTypeHeader(headers: Record<string, string>): boolean {
   return Object.keys(headers).some(k => k.toLowerCase() === 'content-type')
+}
+
+/**
+ * 安全 JSON 解析：JSON.parse 套一层 try/catch，返回 { ok, value } 或 { ok, message }。
+ * 专门给 json 输出模式用——请求体不是合法 JSON 时，我们既不吞错也不 crash。
+ */
+function safeJsonParse(text: string):
+  | { ok: true; value: unknown }
+  | { ok: false; message: string } {
+  try {
+    return { ok: true, value: JSON.parse(text) }
+  } catch (err) {
+    return {
+      ok: false,
+      message: err instanceof Error ? err.message : String(err)
+    }
+  }
 }
 
 /** multipart/form-data 的 part 定义（每个 part 对应一个文件端口） */

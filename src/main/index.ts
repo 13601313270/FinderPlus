@@ -2007,6 +2007,7 @@ function registerIpcHandlers(): void {
 ipcMain.handle('crawler:scrape', async (e, args: {
   url: string
   headers?: Record<string, string>
+  cookie?: string
   timeout?: number
   selector: string
   extractMode: 'text' | 'html' | 'attr'
@@ -2017,7 +2018,7 @@ ipcMain.handle('crawler:scrape', async (e, args: {
   { ok: true; status: number; count: number; results: unknown[]; rawHtml?: string }
   | { ok: false; error: string }
 > => {
-  const { url, headers, timeout, selector, extractMode, attrName, includeRawHtml, userAgent } = args
+  const { url, headers, cookie, timeout, selector, extractMode, attrName, includeRawHtml, userAgent } = args
   const ms = Math.min(600_000, Math.max(1000, timeout ?? 15_000))
 
   const forward = (...lines: string[]): void => {
@@ -2063,6 +2064,11 @@ ipcMain.handle('crawler:scrape', async (e, args: {
     filteredHeaders['User-Agent'] = userAgent && userAgent.trim().length > 0
       ? userAgent.trim()
       : 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
+  }
+  // 单独提取的 Cookie：用户没在 headers JSON 里手动写 Cookie 时，用 cookie 参数注入
+  const trimmedCookie = cookie?.trim()
+  if (trimmedCookie && !filteredHeaders['Cookie']) {
+    filteredHeaders['Cookie'] = trimmedCookie
   }
 
   forward(`[crawler] → GET ${url}  selector="${sel}"  mode=${extractMode}  timeout=${ms}ms`)

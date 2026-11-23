@@ -11,6 +11,12 @@ export type ExtractMode = 'text' | 'html' | 'attr'
 /** 爬虫状态（UI 据此决定按钮可点 / 结果区样式） */
 export type CrawlerStatus = 'idle' | 'running' | 'done' | 'error'
 
+/** Key-Value 对，用于 Headers 和 Cookies 的可视化编辑 */
+export interface KV {
+  key: string
+  value: string
+}
+
 /** 默认超时：毫秒 */
 const DEFAULT_TIMEOUT = 15_000
 
@@ -104,8 +110,11 @@ export class CrawlerNode extends Node {
   /** 超时毫秒 */
   private timeoutMs = DEFAULT_TIMEOUT
 
-  /** 可选的自定义 headers（JSON 字符串，解析后传给主进程） */
-  private headersText = ''
+  /** 自定义 Headers（Key-Value 对列表） */
+  private headers: KV[] = []
+
+  /** Cookie（Key-Value 对列表） */
+  private cookies: KV[] = []
 
   /** 可选的自定义 User-Agent；为空时主进程用内置 Chrome UA */
   private userAgent = ''
@@ -182,9 +191,14 @@ export class CrawlerNode extends Node {
     return this.timeoutMs
   }
 
-  /** headers JSON 文本 */
-  get displayHeadersText(): string {
-    return this.headersText
+  /** Headers 列表（返回副本，外部不能直接改内部数组） */
+  get displayHeaders(): KV[] {
+    return this.headers.map((h) => ({ ...h }))
+  }
+
+  /** Cookies 列表（返回副本） */
+  get displayCookies(): KV[] {
+    return this.cookies.map((c) => ({ ...c }))
   }
 
   /** 输入端口数量 */
@@ -257,10 +271,57 @@ export class CrawlerNode extends Node {
     this.notifyChanged()
   }
 
-  /** 设置 headers JSON 文本 */
-  setHeadersText(text: string): void {
-    if (text === this.headersText) return
-    this.headersText = text
+  /** Headers — 追加一行 */
+  addHeader(): void {
+    this.headers.push({ key: '', value: '' })
+    this.notifyChanged()
+  }
+
+  /** Headers — 删除指定索引 */
+  removeHeader(i: number): void {
+    if (i < 0 || i >= this.headers.length) return
+    this.headers.splice(i, 1)
+    this.notifyChanged()
+  }
+
+  /** Headers — 设置 key */
+  setHeaderKey(i: number, key: string): void {
+    if (i < 0 || i >= this.headers.length || this.headers[i].key === key) return
+    this.headers[i].key = key
+    this.notifyChanged()
+  }
+
+  /** Headers — 设置 value */
+  setHeaderValue(i: number, value: string): void {
+    if (i < 0 || i >= this.headers.length || this.headers[i].value === value) return
+    this.headers[i].value = value
+    this.notifyChanged()
+  }
+
+  /** Cookies — 追加一行 */
+  addCookie(): void {
+    this.cookies.push({ key: '', value: '' })
+    this.notifyChanged()
+  }
+
+  /** Cookies — 删除指定索引 */
+  removeCookie(i: number): void {
+    if (i < 0 || i >= this.cookies.length) return
+    this.cookies.splice(i, 1)
+    this.notifyChanged()
+  }
+
+  /** Cookies — 设置 key */
+  setCookieKey(i: number, key: string): void {
+    if (i < 0 || i >= this.cookies.length || this.cookies[i].key === key) return
+    this.cookies[i].key = key
+    this.notifyChanged()
+  }
+
+  /** Cookies — 设置 value */
+  setCookieValue(i: number, value: string): void {
+    if (i < 0 || i >= this.cookies.length || this.cookies[i].value === value) return
+    this.cookies[i].value = value
     this.notifyChanged()
   }
 
@@ -329,21 +390,33 @@ export class CrawlerNode extends Node {
   }
 
   /**
-   * 解析 headers JSON 文本。空串返回 undefined；解析失败返回 null 表示有错。
+   * 把 KV[] 列表序列化成 Record<string, string>（渲染进程发给主进程前用）。
+   * 空 key 的行会被忽略，最后一个重复 key 会覆盖之前的。
    */
-  private parseHeaders(): Record<string, string> | null | undefined {
-    const raw = this.headersText.trim()
-    if (!raw) return undefined
-    try {
-      const obj = JSON.parse(raw) as Record<string, unknown>
-      const out: Record<string, string> = {}
-      for (const [k, v] of Object.entries(obj)) {
-        out[k] = v !== null && v !== undefined ? String(v) : ''
-      }
-      return out
-    } catch {
-      return null
+  private serializeHeaders(): Record<string, string> | undefined {
+    const out: Record<string, string> = {}
+    let any = false
+    for (const h of this.headers) {
+      const k = h.key.trim()
+      if (!k) continue
+      out[k] = h.value
+      any = true
     }
+    return any ? out : undefined
+  }
+
+  /**
+   * 把 Cookies KV[] 序列化成 "a=1; b=2" 字符串。
+   * 空 key 的行会被忽略。
+   */
+  private serializeCookies(): string | undefined {
+    const parts: string[] = []
+    for (const c of this.cookies) {
+      const k = c.key.trim()
+      if (!k) continue
+      parts.push(`${k}=${c.value}`)
+    }
+    return parts.length > 0 ? parts.join('; ') : undefined
   }
 
   /**
@@ -386,14 +459,9 @@ export class CrawlerNode extends Node {
       return
     }
 
-    // 解析 headers
-    const parsedHeaders = this.parseHeaders()
-    if (parsedHeaders === null) {
-      this.status = 'error'
-      this.lastError = 'headers JSON 格式错误'
-      this.notifyChanged()
-      return
-    }
+    // 序列化 headers / cookies
+    const parsedHeaders = this.serializeHeaders()
+    const cookieStr = this.serializeCookies()
 
     this.status = 'running'
     this.lastStatus = 0
@@ -413,6 +481,7 @@ export class CrawlerNode extends Node {
       result = await window.crawlerApi.scrape({
         url,
         headers: parsedHeaders,
+        cookie: cookieStr,
         timeout: this.timeoutMs,
         selector: this.selector.trim(),
         extractMode: this.extractMode,
@@ -473,7 +542,8 @@ export class CrawlerNode extends Node {
       extractMode: this.extractMode,
       attrName: this.attrName,
       timeoutMs: this.timeoutMs,
-      headersText: this.headersText,
+      headers: this.headers,
+      cookies: this.cookies,
       userAgent: this.userAgent,
       inputCount: this.inputPorts.length
     }
@@ -491,8 +561,49 @@ export class CrawlerNode extends Node {
     if (typeof state.timeoutMs === 'number') {
       this.timeoutMs = Math.max(1000, Math.min(600_000, Math.round(state.timeoutMs)))
     }
-    // includeRawHtml 已废弃，跳过兼容老版本存档
-    if (typeof state.headersText === 'string') this.headersText = state.headersText
+
+    // Headers：新格式是 KV[]；老版本存的是 headersText（JSON 字符串），做一次兼容转换
+    if (Array.isArray(state.headers)) {
+      this.headers = state.headers
+        .filter((h): h is Record<string, unknown> => !!h && typeof h === 'object')
+        .map((h) => ({
+          key: typeof h.key === 'string' ? h.key : '',
+          value: typeof h.value === 'string' ? h.value : ''
+        }))
+    } else if (typeof state.headersText === 'string' && state.headersText.trim()) {
+      // 老存档里可能是 JSON object 格式 {"Accept": "xxx"} — 转成 KV[]
+      try {
+        const obj = JSON.parse(state.headersText) as Record<string, unknown>
+        this.headers = Object.entries(obj).map(([k, v]) => ({ key: k, value: v !== null && v !== undefined ? String(v) : '' }))
+      } catch {
+        this.headers = []
+      }
+    } else {
+      this.headers = []
+    }
+
+    // Cookies：新格式是 KV[]；老版本存的是 cookieText（"; " 分隔字符串）
+    if (Array.isArray(state.cookies)) {
+      this.cookies = state.cookies
+        .filter((c): c is Record<string, unknown> => !!c && typeof c === 'object')
+        .map((c) => ({
+          key: typeof c.key === 'string' ? c.key : '',
+          value: typeof c.value === 'string' ? c.value : ''
+        }))
+    } else if (typeof state.cookieText === 'string' && state.cookieText.trim()) {
+      this.cookies = state.cookieText
+        .split(';')
+        .map((s) => s.trim())
+        .filter(Boolean)
+        .map((pair) => {
+          const eq = pair.indexOf('=')
+          if (eq < 0) return { key: pair, value: '' }
+          return { key: pair.slice(0, eq).trim(), value: pair.slice(eq + 1).trim() }
+        })
+    } else {
+      this.cookies = []
+    }
+
     if (typeof state.userAgent === 'string') this.userAgent = state.userAgent
 
     // 重建端口

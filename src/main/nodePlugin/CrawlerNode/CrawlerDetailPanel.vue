@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { workspaceScene } from '../../engine/graph/SceneRegistry'
-import { CrawlerNode, type ExtractMode } from './node'
+import { CrawlerNode, type ExtractMode, type KV } from './node'
 import { useLocalizedMessages } from '@renderer/composables/useLocalizedMessages'
 import { messages } from './i18n'
 
@@ -27,7 +27,8 @@ const urlTemplate = ref('')
 const selector = ref('')
 const extractMode = ref<ExtractMode>('text')
 const attrName = ref('')
-const headersText = ref('')
+const headers = ref<KV[]>([])
+const cookies = ref<KV[]>([])
 const userAgent = ref('')
 const timeout = ref(15000)
 const inputCount = ref(1)
@@ -64,7 +65,8 @@ function sync(node: CrawlerNode): void {
   selector.value = node.displaySelector
   extractMode.value = node.displayExtractMode
   attrName.value = node.displayAttrName
-  headersText.value = node.displayHeadersText
+  headers.value = node.displayHeaders
+  cookies.value = node.displayCookies
   userAgent.value = node.displayUserAgent
   timeout.value = node.displayTimeout
   inputCount.value = node.inputCount
@@ -96,9 +98,27 @@ function onModeChange(e: Event): void {
 function onAttrInput(e: Event): void {
   crawlerNode.value?.setAttrName((e.target as HTMLInputElement).value)
 }
-function onHeadersInput(e: Event): void {
-  crawlerNode.value?.setHeadersText((e.target as HTMLTextAreaElement).value)
+
+// —— Headers KV 操作 ——
+function onHeaderKey(i: number, e: Event): void {
+  crawlerNode.value?.setHeaderKey(i, (e.target as HTMLInputElement).value)
 }
+function onHeaderValue(i: number, e: Event): void {
+  crawlerNode.value?.setHeaderValue(i, (e.target as HTMLInputElement).value)
+}
+function onAddHeader(): void { crawlerNode.value?.addHeader() }
+function onRemoveHeader(i: number): void { crawlerNode.value?.removeHeader(i) }
+
+// —— Cookies KV 操作 ——
+function onCookieKey(i: number, e: Event): void {
+  crawlerNode.value?.setCookieKey(i, (e.target as HTMLInputElement).value)
+}
+function onCookieValue(i: number, e: Event): void {
+  crawlerNode.value?.setCookieValue(i, (e.target as HTMLInputElement).value)
+}
+function onAddCookie(): void { crawlerNode.value?.addCookie() }
+function onRemoveCookie(i: number): void { crawlerNode.value?.removeCookie(i) }
+
 function onUserAgentInput(e: Event): void {
   crawlerNode.value?.setUserAgent((e.target as HTMLInputElement).value)
 }
@@ -165,11 +185,42 @@ function modeLabel(mode: ExtractMode): string {
       </div>
     </div>
 
-    <!-- Headers JSON -->
+    <!-- Cookie Key-Value 列表 -->
     <div class="detail-panel__section">
-      <label class="detail-panel__label">Headers (JSON，可选)</label>
-      <textarea class="detail-panel__textarea" rows="3" :value="headersText" placeholder='{"Accept-Language": "zh-CN"}'
-        @input="onHeadersInput" />
+      <div class="detail-panel__kv-header">
+        <label class="detail-panel__label">Cookie（自动注入请求头）</label>
+        <button class="detail-panel__btn detail-panel__btn--plus" type="button" :disabled="!crawlerNode"
+          @click="onAddCookie">＋</button>
+      </div>
+      <div v-if="cookies.length === 0" class="detail-panel__kv-empty">未设置</div>
+      <div v-for="(row, i) in cookies" :key="'ck-' + i" class="detail-panel__kv-row">
+        <input class="detail-panel__input detail-panel__kv-key" type="text" :value="row.key" placeholder="name"
+          @input="onCookieKey(i, $event)" />
+        <span class="detail-panel__kv-eq">=</span>
+        <input class="detail-panel__input detail-panel__kv-val" type="text" :value="row.value" placeholder="value"
+          @input="onCookieValue(i, $event)" />
+        <button class="detail-panel__btn detail-panel__btn--minus" type="button"
+          :disabled="!crawlerNode || cookies.length <= 1" @click="onRemoveCookie(i)">－</button>
+      </div>
+    </div>
+
+    <!-- Headers Key-Value 列表 -->
+    <div class="detail-panel__section">
+      <div class="detail-panel__kv-header">
+        <label class="detail-panel__label">Headers（可选）</label>
+        <button class="detail-panel__btn detail-panel__btn--plus" type="button" :disabled="!crawlerNode"
+          @click="onAddHeader">＋</button>
+      </div>
+      <div v-if="headers.length === 0" class="detail-panel__kv-empty">未设置</div>
+      <div v-for="(row, i) in headers" :key="'h-' + i" class="detail-panel__kv-row">
+        <input class="detail-panel__input detail-panel__kv-key" type="text" :value="row.key" placeholder="Accept"
+          @input="onHeaderKey(i, $event)" />
+        <span class="detail-panel__kv-eq">:</span>
+        <input class="detail-panel__input detail-panel__kv-val" type="text" :value="row.value"
+          placeholder="text/html" @input="onHeaderValue(i, $event)" />
+        <button class="detail-panel__btn detail-panel__btn--minus" type="button"
+          :disabled="!crawlerNode || headers.length <= 1" @click="onRemoveHeader(i)">－</button>
+      </div>
     </div>
 
     <!-- 端口增删 -->
@@ -290,6 +341,56 @@ function modeLabel(mode: ExtractMode): string {
       border-color: #2563eb;
       box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
     }
+  }
+
+  // —— Key-Value 行样式 ——
+  &__kv-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  &__kv-empty {
+    font-size: 12px;
+    color: #9ca3af;
+    font-style: italic;
+    padding: 6px 0;
+  }
+
+  &__kv-row {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+  }
+
+  &__kv-key {
+    flex: 0 0 32%;
+    min-width: 0;
+  }
+
+  &__kv-eq {
+    color: #9ca3af;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 13px;
+    user-select: none;
+  }
+
+  &__kv-val {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  &__btn--plus {
+    width: 28px;
+    height: 24px;
+    font-size: 14px;
+  }
+
+  &__btn--minus {
+    width: 28px;
+    height: 32px;
+    font-size: 14px;
+    flex: 0 0 auto;
   }
 
   &__timeout {

@@ -271,6 +271,7 @@ const crawlerApi = {
   scrape: (args: {
     url: string
     headers?: Record<string, string>
+    cookie?: string
     timeout?: number
     selector: string
     extractMode: 'text' | 'html' | 'attr'

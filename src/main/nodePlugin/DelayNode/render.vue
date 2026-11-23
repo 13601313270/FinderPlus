@@ -61,7 +61,7 @@ function onDelayInput(e: Event): void {
 
 <template>
   <div class="node" :class="{ 'node--pending': pending }">
-    <NodeHeader :title="nodeTitle" justify="center" />
+    <NodeHeader :title="nodeTitle" justify="center" disable-minimize/>
     <div>
       <div class="delay-body">
         <input

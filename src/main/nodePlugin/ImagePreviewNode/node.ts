@@ -85,7 +85,9 @@ export class ImagePreviewNode extends Node {
   inputPortReceiveValue(_ports: InputPort[]): void {
     const [first] = this.imageInput.value
     if (first instanceof ImgFileValue) {
-      this.imageOutput.commit(first)
+      this.imageOutput.commit(first, {
+        force: true
+      })
     } else {
       this.imageOutput.clear()
     }

@@ -109,7 +109,7 @@ function onContextMenu(e: MouseEvent): void {
     <div class="ports-col ports-col--left">
       <NodePorts :node-id="node.id" :node="node" side="in" :dirty-ids="dirtyInputPortIds" :hide-label="true" />
     </div>
-    <div class="node-content" :style="contentStyle">
+    <div class="node-content" :class="{ loading: nodeState === 'running' }" :style="contentStyle">
       <component :is="render" :id="node.id" />
       <!-- running 状态的 loading 覆层 -->
       <div v-if="nodeState === 'running'" class="node-loading" aria-hidden="true">
@@ -193,6 +193,11 @@ function onContextMenu(e: MouseEvent): void {
   background: @color-surface;
   border: 2px solid #a4aab3;
   border-radius: 8px;
+
+  &.loading {
+    border: 2px solid #2563eb;
+    box-shadow: 0 0 10px 2px #2564ebdd;
+  }
 }
 
 // —— running 状态的 loading 覆层 ——

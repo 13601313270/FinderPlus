@@ -231,7 +231,8 @@ function onResizeEnd(): void {
     <!-- 中间内容区：最小化 → 80×80 图标 + 还原按钮；正常态 → node-body + render.vue -->
     <template v-if="minimized">
       <div v-if="displayName" class="node-minimized-name">{{ displayName }}</div>
-      <div class="node-minimized-icon" :style="minimizedSizeStyle" @pointerdown="startDrag">
+      <div class="node-minimized-icon" :class="{ loading: nodeState === 'running' }" :style="minimizedSizeStyle"
+        @pointerdown="startDrag">
         <!-- 还原按钮：最小化时 NodeHeader 被隐藏了，这里叠一个小号还原入口 -->
         <button class="node-minimized-icon__restore" type="button" title="还原" @pointerdown.stop
           @click.stop="props.node.toggleMinimized?.()">▢</button>
@@ -246,7 +247,7 @@ function onResizeEnd(): void {
     </template>
     <template v-else>
       <div class="node-body">
-        <div class="node-content" :style="contentStyle">
+        <div class="node-content" :class="{ loading: nodeState === 'running' }" :style="contentStyle">
           <component :is="render" :id="node.id" />
           <!-- running 状态的 loading 覆层 -->
           <div v-if="nodeState === 'running'" class="node-loading" aria-hidden="true">
@@ -397,6 +398,11 @@ function onResizeEnd(): void {
   border: 2px solid var(--theme-node-border);
   // border: 1px solid red;
   border-radius: 8px;
+
+  &.loading {
+    border: 2px solid #2563eb;
+    box-shadow: 0 0 10px 2px #2564ebdd;
+  }
 }
 
 // —— running 状态的 loading 覆层 ——
@@ -459,6 +465,11 @@ function onResizeEnd(): void {
   justify-content: center;
   color: #4b5563; // 图标默认灰色
   position: relative;
+
+  &.loading {
+    border: 2px solid #2563eb;
+    box-shadow: 0 0 10px 2px #2564ebdd;
+  }
 
   &__restore {
     all: unset;

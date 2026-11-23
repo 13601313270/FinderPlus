@@ -1,7 +1,7 @@
 import { StringValue } from '../../engine/data/StringValue'
 import { InputPort } from '../../engine/port/InputPort'
 import { OutputPort } from '../../engine/port/OutputPort'
-import { Node, NodeMenuItem } from '../../engine/node/Node'
+import { InputPortChangeSource, Node, NodeMenuItem } from '../../engine/node/Node'
 
 /**
  * 字符串展示节点：把上游送来的字符串显示出来，同时直传输出。
@@ -79,20 +79,26 @@ export class TextDisplayNode extends Node {
   }
 
   /** 收到通知就刷新展示，并把值 commit 到输出端口直传下游 */
-  inputPortReceiveValue(_ports: InputPort[]): void {
-    const [first] = this.textInput.value
-    const incoming = first instanceof StringValue && !first.isNull ? first.value! : ''
-    this.displayed = incoming
-    if (first instanceof StringValue) {
-      // 上游有值（包括 isNull）→ 原样 commit 到输出端口，保持直传语义
-      this.textOutput.commit(first)
-    } else {
-      // 断边 / 没值 → 清空输出（commit 空 StringValue 保持输出端口有值）
-      this.textOutput.commit(new StringValue(''))
+  inputPortReceiveValue(_ports: InputPort[], source: InputPortChangeSource): void {
+    if (source === 'receive' || source === 'receiveClear') {
+      const [first] = this.textInput.value
+      const incoming = first instanceof StringValue && !first.isNull ? first.value! : ''
+      this.displayed = incoming
+      if (first instanceof StringValue) {
+        // 上游有值（包括 isNull）→ 原样 commit 到输出端口，保持直传语义
+        this.textOutput.commit(first, {
+          force: true
+        })
+      } else {
+        // 断边 / 没值 → 清空输出（commit 空 StringValue 保持输出端口有值）
+        this.textOutput.commit(new StringValue(''), {
+          force: true
+        })
+      }
+      this.notifyChanged()
+      // 同步节点：展示 + commit 都完成 → 回 stable
+      this.completeRun()
     }
-    this.notifyChanged()
-    // 同步节点：展示 + commit 都完成 → 回 stable
-    this.completeRun()
   }
 
   getSaveDataByState(): Record<string, unknown> {

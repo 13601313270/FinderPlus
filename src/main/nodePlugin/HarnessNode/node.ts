@@ -1702,12 +1702,18 @@ export class HarnessNode extends Node {
       if (this.jsonOutput) {
         try {
           const parsed = JSON.parse(finalText)
-          this.resultOutput.commit(new JsonValue(parsed))
+          this.resultOutput.commit(new JsonValue(parsed), {
+            force: true
+          })
         } catch {
-          this.resultOutput.commit(new StringValue(finalText))
+          this.resultOutput.commit(new StringValue(finalText), {
+            force: true
+          })
         }
       } else {
-        this.resultOutput.commit(new StringValue(finalText))
+        this.resultOutput.commit(new StringValue(finalText), {
+          force: true
+        })
       }
       this.completeRun()
     } catch (err) {

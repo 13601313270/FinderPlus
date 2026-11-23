@@ -2,10 +2,12 @@
 import { ref, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import * as monaco from 'monaco-editor'
 import { globalMonaco, __setEditorModel } from '@renderer/services/globalMonaco'
+import { aiCodeEdit } from '@renderer/services/aiCodeEdit'
 
 const containerEl = ref<HTMLElement | null>(null)
 const wrapperEl = ref<HTMLElement | null>(null)
 const panelEl = ref<HTMLElement | null>(null)
+const aiInputEl = ref<HTMLTextAreaElement | null>(null)
 
 let editor: monaco.editor.IStandaloneCodeEditor | null = null
 let model: monaco.editor.ITextModel | null = null
@@ -213,6 +215,93 @@ function stopResize(): void {
   document.body.style.userSelect = ''
 }
 
+// —— AI 改代码 ——
+
+const showAiPanel = ref(false)
+const aiRequirement = ref('')
+const aiLoading = ref(false)
+const aiError = ref('')
+let aiAbortController: AbortController | null = null
+
+function toggleAiPanel(): void {
+  if (aiLoading.value) return
+  showAiPanel.value = !showAiPanel.value
+  aiError.value = ''
+  if (showAiPanel.value) {
+    nextTick(() => aiInputEl.value?.focus())
+  } else {
+    aiRequirement.value = ''
+  }
+}
+
+async function handleAiEdit(): Promise<void> {
+  if (aiLoading.value || !model) return
+  const requirement = aiRequirement.value.trim()
+  if (!requirement) {
+    aiError.value = '请输入修改需求'
+    return
+  }
+
+  aiLoading.value = true
+  aiError.value = ''
+  const ctrl = new AbortController()
+  aiAbortController = ctrl
+
+  const currentCode = model.getValue()
+  const cursorPos = editor?.getPosition()
+  const selections = editor?.getSelection() ?? undefined
+
+  try {
+    const result = await aiCodeEdit({
+      requirement,
+      currentCode,
+      language: globalMonaco.state.language,
+      signal: ctrl.signal
+    })
+    model.setValue(result.code)
+    // 尝试恢复光标位置（如果在新代码长度范围内）
+    if (cursorPos) {
+      const maxLine = model.getLineCount()
+      const clampedLine = Math.min(cursorPos.lineNumber, maxLine)
+      const maxCol = model.getLineLength(clampedLine) + 1
+      const clampedCol = Math.min(cursorPos.column, maxCol)
+      editor?.setPosition({ lineNumber: clampedLine, column: clampedCol })
+    } else if (selections) {
+      editor?.setSelection(selections)
+    }
+    aiRequirement.value = ''
+    showAiPanel.value = false
+  } catch (err) {
+    if ((err as Error).name === 'AbortError') {
+      aiError.value = '已取消'
+    } else {
+      aiError.value = err instanceof Error ? err.message : String(err)
+    }
+  } finally {
+    aiLoading.value = false
+    if (aiAbortController === ctrl) aiAbortController = null
+    nextTick(() => editor?.layout())
+  }
+}
+
+function cancelAiEdit(): void {
+  aiAbortController?.abort()
+  aiAbortController = null
+}
+
+/** AI 输入框里的键盘：Enter 发送（无 Shift），Escape 收起抽屉 */
+function onAiInputKeydown(e: KeyboardEvent): void {
+  if (e.key === 'Escape') {
+    e.preventDefault()
+    showAiPanel.value = false
+    aiRequirement.value = ''
+    aiError.value = ''
+  } else if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+    e.preventDefault()
+    handleAiEdit()
+  }
+}
+
 // —— watch：响应 globalMonaco.state 变化 ——
 
 watch(
@@ -229,6 +318,11 @@ watch(
       }
       if (isDragging) stopDrag()
       if (isResizing) stopResize()
+      // AI 状态清理
+      if (aiAbortController) { aiAbortController.abort(); aiAbortController = null }
+      showAiPanel.value = false
+      aiError.value = ''
+      aiLoading.value = false
       return
     }
     // 容器从 hidden 变 visible，DOM 刚展开时尺寸还没就绪 → nextTick 再 layout
@@ -288,12 +382,23 @@ function handleClose(): void {
 function onKeyDown(e: KeyboardEvent): void {
   if (e.key === 'Escape') {
     e.preventDefault()
+    // AI 抽屉开着先关抽屉，再关面板
+    if (showAiPanel.value) {
+      showAiPanel.value = false
+      aiError.value = ''
+      return
+    }
     handleClose()
   }
   // Ctrl/Cmd + S → 保存
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
     e.preventDefault()
     handleSave()
+  }
+  // Ctrl/Cmd + I → 打开/关闭 AI 抽屉（编辑器焦点时）
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'i') {
+    e.preventDefault()
+    if (!globalMonaco.state.readOnly) toggleAiPanel()
   }
 }
 
@@ -339,6 +444,25 @@ function handleSave(): void {
         <div class="monaco-toolbar__actions" @pointerdown.stop>
           <button
             v-if="!globalMonaco.state.readOnly"
+            class="monaco-toolbar__ai"
+            type="button"
+            :class="{ 'is-active': showAiPanel, 'is-loading': aiLoading }"
+            title="AI 改代码 (Ctrl/Cmd+I)"
+            @click.stop="toggleAiPanel"
+          >
+            <svg v-if="!aiLoading" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5">
+              <!-- Sparkle icon: 4-pointed star -->
+              <path d="M8 1 L9.2 5.2 L13.4 6.4 L9.2 7.6 L8 11.8 L6.8 7.6 L2.6 6.4 L6.8 5.2 Z" fill="currentColor" stroke="none" />
+              <path d="M12 10 L12.7 11.3 L14 12 L12.7 12.7 L12 14 L11.3 12.7 L10 12 L11.3 11.3 Z" fill="currentColor" stroke="none" />
+            </svg>
+            <svg v-else viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" class="monaco-toolbar__spin">
+              <circle cx="8" cy="8" r="6" opacity="0.25" />
+              <path d="M14 8 a6 6 0 0 0 -6 -6" />
+            </svg>
+            <span>{{ aiLoading ? 'AI 生成中…' : 'AI 改代码' }}</span>
+          </button>
+          <button
+            v-if="!globalMonaco.state.readOnly"
             class="monaco-toolbar__save"
             type="button"
             @click.stop="handleSave"
@@ -360,6 +484,40 @@ function handleSave(): void {
         </div>
       </div>
 
+      <!-- AI 改代码输入抽屉 -->
+      <div v-if="showAiPanel" class="monaco-ai-drawer" @pointerdown.stop>
+        <textarea
+          ref="aiInputEl"
+          v-model="aiRequirement"
+          class="monaco-ai-drawer__input"
+          :disabled="aiLoading"
+          placeholder="告诉我想怎么改这段代码…… （Ctrl/Cmd+Enter 发送，Esc 收起）"
+          @keydown="onAiInputKeydown"
+        />
+        <div class="monaco-ai-drawer__footer">
+          <span v-if="aiError" class="monaco-ai-drawer__error">{{ aiError }}</span>
+          <span v-else class="monaco-ai-drawer__hint">Ctrl/Cmd+Enter 发送</span>
+          <div class="monaco-ai-drawer__actions">
+            <button
+              v-if="aiLoading"
+              class="monaco-ai-drawer__btn monaco-ai-drawer__btn--cancel"
+              type="button"
+              @click.stop="cancelAiEdit"
+            >
+              取消
+            </button>
+            <button
+              class="monaco-ai-drawer__btn monaco-ai-drawer__btn--send"
+              type="button"
+              :disabled="aiLoading"
+              @click.stop="handleAiEdit"
+            >
+              {{ aiLoading ? '生成中…' : '发送' }}
+            </button>
+          </div>
+        </div>
+      </div>
+
       <!-- Monaco 编辑器容器 -->
       <div class="monaco-body">
         <div ref="containerEl" class="monaco-editor-host" />
@@ -368,7 +526,7 @@ function handleSave(): void {
       <!-- 底部状态栏 -->
       <div class="monaco-statusbar">
         <span class="monaco-statusbar__cursor">行 1, 列 1</span>
-        <span class="monaco-statusbar__hint">Ctrl/Cmd+S 保存 · Esc 关闭</span>
+        <span class="monaco-statusbar__hint">AI Ctrl+I · 保存 Ctrl+S · 关闭 Esc</span>
       </div>
 
       <!-- 左下角调整尺寸手柄 -->
@@ -518,6 +676,54 @@ function handleSave(): void {
       color: #fff;
     }
   }
+
+  &__ai {
+    all: unset;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 5px 12px;
+    border-radius: 4px;
+    background: #6e40c9;
+    color: #fff;
+    font-size: 12px;
+    font-weight: 500;
+    transition: background 0.15s, box-shadow 0.15s;
+
+    &:hover {
+      background: #8559da;
+    }
+
+    &:active {
+      background: #5a34a8;
+    }
+
+    &.is-active {
+      background: #8559da;
+      box-shadow: 0 0 0 1px #9cdcfe inset;
+    }
+
+    &.is-loading {
+      cursor: default;
+      pointer-events: none;
+      opacity: 0.85;
+    }
+
+    svg {
+      flex-shrink: 0;
+    }
+  }
+
+  &__spin {
+    animation: monaco-spin 0.9s linear infinite;
+    transform-origin: center;
+  }
+}
+
+@keyframes monaco-spin {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
 }
 
 .monaco-body {
@@ -574,6 +780,111 @@ function handleSave(): void {
     right: auto;
     left: 0;
     cursor: sw-resize;
+  }
+}
+
+// —— AI 改代码输入抽屉 ——
+.monaco-ai-drawer {
+  flex-shrink: 0;
+  background: #1f1f1f;
+  border-bottom: 1px solid #3a3d41;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+
+  &__input {
+    all: unset;
+    display: block;
+    width: 100%;
+    min-height: 56px;
+    max-height: 140px;
+    resize: vertical;
+    background: #141414;
+    border: 1px solid #3a3d41;
+    border-radius: 4px;
+    color: #e0e0e0;
+    font-size: 12px;
+    line-height: 1.5;
+    padding: 8px 10px;
+    box-sizing: border-box;
+    font-family: inherit;
+    transition: border-color 0.15s;
+
+    &:focus {
+      border-color: #6e40c9;
+    }
+
+    &:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+  }
+
+  &__footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  &__error {
+    color: #f48771;
+    font-size: 11px;
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__hint {
+    color: #858585;
+    font-size: 11px;
+    flex: 1;
+  }
+
+  &__actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  &__btn {
+    all: unset;
+    cursor: pointer;
+    padding: 5px 12px;
+    border-radius: 4px;
+    font-size: 12px;
+    transition: background 0.15s, opacity 0.15s;
+
+    &--send {
+      background: #6e40c9;
+      color: #fff;
+      font-weight: 500;
+
+      &:hover:not(:disabled) {
+        background: #8559da;
+      }
+
+      &:active:not(:disabled) {
+        background: #5a34a8;
+      }
+
+      &:disabled {
+        opacity: 0.5;
+        cursor: default;
+      }
+    }
+
+    &--cancel {
+      background: #3a3d41;
+      color: #ccc;
+
+      &:hover {
+        background: #4a4d51;
+      }
+    }
   }
 }
 </style>

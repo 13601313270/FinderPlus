@@ -161,6 +161,11 @@ const hi: Language = {
     'multimodal': 'Multimodal',
     'img-file-collection': 'छवि संग्रह',
     'mix-file-collection': 'मिक संग्रह',
+    'txt-file-collection': 'Text File Collection',
+    'html-file-collection': 'HTML File Collection',
+    'json-file-collection': 'JSON File Collection',
+    'pdf-file-collection': 'PDF File Collection',
+    'video-file-collection': 'Video File Collection',
     'audio-file-collection': 'सौप फ़ाइल संग्रह'
   },
   intro: {

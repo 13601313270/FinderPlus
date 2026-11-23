@@ -161,6 +161,11 @@ const id: Language = {
     'multimodal': 'Multimodal',
     'img-file-collection': 'Koleksi Gambar',
     'mix-file-collection': 'Koleksi Mix',
+    'txt-file-collection': 'Text File Collection',
+    'html-file-collection': 'HTML File Collection',
+    'json-file-collection': 'JSON File Collection',
+    'pdf-file-collection': 'PDF File Collection',
+    'video-file-collection': 'Video File Collection',
     'audio-file-collection': 'Koleksi Audio Files'
   },
   intro: {

@@ -161,6 +161,11 @@ const ja: Language = {
     'multimodal': 'Multimodal',
     'img-file-collection': '画像コレクション',
     'mix-file-collection': 'mixコレクション',
+    'txt-file-collection': 'Text File Collection',
+    'html-file-collection': 'HTML File Collection',
+    'json-file-collection': 'JSON File Collection',
+    'pdf-file-collection': 'PDF File Collection',
+    'video-file-collection': 'Video File Collection',
     'audio-file-collection': '音声コレクション'
   },
   intro: {

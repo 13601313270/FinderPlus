@@ -159,6 +159,11 @@ const fr: Language = {
     "json-file": "Fichier JSON",
     "multimodal": "Multimodal",
     "img-file-collection": "Collection d'images",
+    "txt-file-collection": "Text File Collection",
+    "html-file-collection": "HTML File Collection",
+    "json-file-collection": "JSON File Collection",
+    "pdf-file-collection": "PDF File Collection",
+    "video-file-collection": "Video File Collection",
     "mix-file-collection": "Collection de mixes",
     "audio-file-collection": "Collection de fichiers audio"
   },

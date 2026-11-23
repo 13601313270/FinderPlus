@@ -161,6 +161,11 @@ const ko: Language = {
     'multimodal': 'Multimodal',
     'img-file-collection': '이미지 컬렉션',
     'mix-file-collection': 'mix 컬렉션',
+    'txt-file-collection': 'Text File Collection',
+    'html-file-collection': 'HTML File Collection',
+    'json-file-collection': 'JSON File Collection',
+    'pdf-file-collection': 'PDF File Collection',
+    'video-file-collection': 'Video File Collection',
     'audio-file-collection': '음성 컬렉션'
   },
   intro: {

@@ -43,6 +43,11 @@ export const BUILTIN_VALUE_KINDS = [
   'img-file-collection',
   'mix-file-collection',
   'audio-file-collection',
+  'txt-file-collection',
+  'html-file-collection',
+  'json-file-collection',
+  'pdf-file-collection',
+  'video-file-collection',
   'multimodal'
 ] as const
 

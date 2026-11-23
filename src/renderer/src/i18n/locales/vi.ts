@@ -161,6 +161,11 @@ const vi: Language = {
     'multimodal': 'Multimodal',
     'img-file-collection': 'Bộ sưu tập ảnh',
     'mix-file-collection': 'Bộ sưu tập tệp mixes',
+    'txt-file-collection': 'Text File Collection',
+    'html-file-collection': 'HTML File Collection',
+    'json-file-collection': 'JSON File Collection',
+    'pdf-file-collection': 'PDF File Collection',
+    'video-file-collection': 'Video File Collection',
     'audio-file-collection': 'Bộ sưu tập tệp âm thanh'
   },
   intro: {

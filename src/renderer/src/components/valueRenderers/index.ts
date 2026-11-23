@@ -48,6 +48,11 @@ import NumberCollectionValueRenderer from './NumberCollectionValueRenderer.vue'
 import StringCollectionValueRenderer from './StringCollectionValueRenderer.vue'
 import BoolCollectionValueRenderer from './BoolCollectionValueRenderer.vue'
 import JsonCollectionValueRenderer from './JsonCollectionValueRenderer.vue'
+import TxtFileCollectionValueRenderer from './TxtFileCollectionValueRenderer.vue'
+import HtmlFileCollectionValueRenderer from './HtmlFileCollectionValueRenderer.vue'
+import JsonFileCollectionValueRenderer from './JsonFileCollectionValueRenderer.vue'
+import PdfFileCollectionValueRenderer from './PdfFileCollectionValueRenderer.vue'
+import VideoFileCollectionValueRenderer from './VideoFileCollectionValueRenderer.vue'
 
 /**
  * 编译期类型门：强制每个内置 kind 都有 renderer。
@@ -75,6 +80,11 @@ const builtinRenderers = {
   'img-file-collection':     ImgFileCollectionValueRenderer,
   'audio-file-collection':   AudioFileCollectionValueRenderer,
   'mix-file-collection':     MixFileCollectionValueRenderer,
+  'txt-file-collection':     TxtFileCollectionValueRenderer,
+  'html-file-collection':    HtmlFileCollectionValueRenderer,
+  'json-file-collection':    JsonFileCollectionValueRenderer,
+  'pdf-file-collection':     PdfFileCollectionValueRenderer,
+  'video-file-collection':   VideoFileCollectionValueRenderer,
   'multimodal':              StringValueRenderer  // 先复用，未来做混合展示
 } satisfies BuiltinRendererMap
 

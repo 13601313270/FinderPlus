@@ -160,6 +160,11 @@ const tr: Language = {
     'multimodal': 'Multimodal',
     'img-file-collection': 'Görsel Koleksiyonu',
     'mix-file-collection': 'Koleksiyonu',
+    'txt-file-collection': 'Text File Collection',
+    'html-file-collection': 'HTML File Collection',
+    'json-file-collection': 'JSON File Collection',
+    'pdf-file-collection': 'PDF File Collection',
+    'video-file-collection': 'Video File Collection',
     'audio-file-collection': 'Ses Koleksiyonu'
   },
   intro: {

@@ -161,6 +161,11 @@ const it: Language = {
     'multimodal': 'Multimodal',
     'img-file-collection': 'Raccolta di immagini',
     'mix-file-collection': 'Raccolta di mixes',
+    'txt-file-collection': 'Text File Collection',
+    'html-file-collection': 'HTML File Collection',
+    'json-file-collection': 'JSON File Collection',
+    'pdf-file-collection': 'PDF File Collection',
+    'video-file-collection': 'Video File Collection',
     'audio-file-collection': 'Raccolta di audio files'
   },
   intro: {

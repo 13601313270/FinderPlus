@@ -44,6 +44,10 @@ import VideoFileValueRenderer from './VideoFileValueRenderer.vue'
 import ImgFileCollectionValueRenderer from './ImgFileCollectionValueRenderer.vue'
 import AudioFileCollectionValueRenderer from './AudioFileCollectionValueRenderer.vue'
 import MixFileCollectionValueRenderer from './MixFileCollectionValueRenderer.vue'
+import NumberCollectionValueRenderer from './NumberCollectionValueRenderer.vue'
+import StringCollectionValueRenderer from './StringCollectionValueRenderer.vue'
+import BoolCollectionValueRenderer from './BoolCollectionValueRenderer.vue'
+import JsonCollectionValueRenderer from './JsonCollectionValueRenderer.vue'
 
 /**
  * 编译期类型门：强制每个内置 kind 都有 renderer。
@@ -56,6 +60,10 @@ const builtinRenderers = {
   'number':              NumberValueRenderer,
   'string':              StringValueRenderer,
   'json':                JsonValueRenderer,
+  'bool-collection':     BoolCollectionValueRenderer,
+  'number-collection':   NumberCollectionValueRenderer,
+  'string-collection':   StringCollectionValueRenderer,
+  'json-collection':     JsonCollectionValueRenderer,
   'file':                FileValueRenderer,
   'txt-file':            TxtFileValueRenderer,
   'html-file':           HtmlFileValueRenderer,

@@ -6,7 +6,8 @@
     "src/preload/**/*",
     "src/shared/**/*",
     "src/renderer/src/components/**/*",
-    "src/renderer/src/services/**/*"
+    "src/renderer/src/services/**/*",
+    "src/renderer/src/canvas/**/*"
   ],
   "compilerOptions": {
     "composite": true,

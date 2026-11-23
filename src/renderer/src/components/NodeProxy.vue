@@ -3,16 +3,14 @@ import { computed, onMounted, onUnmounted, provide, ref, watch, type Component }
 import { useNodePosition, type NodeLike } from '@renderer/composables/useNodePosition'
 import { nodeElementRef, type PortsOwnerLike } from '@renderer/canvas/elements'
 import { viewport } from '@renderer/canvas/viewport'
+import { MINIMIZED_SIZE, MINIMIZED_PORT_STEP } from '@renderer/canvas/minimizedNode'
 import { getNodeManifest } from '../../../main/nodePlugin'
 import NodePorts from './NodePorts.vue'
-
-/** 最小化状态下的固定尺寸（世界像素） */
-const MINIMIZED_SIZE = 80
 
 /** 最小化态外壳高度：取 in/out/calls/callback 四组端口数量的最大值 × 12px */
 const minimizedSizeStyle = computed(() => {
   const count = Math.max(inputPortCount.value, outputPortCount.value, callPortCount.value, callbackPortCount.value)
-  const h = Math.max(MINIMIZED_SIZE, count * 12)
+  const h = Math.max(MINIMIZED_SIZE, count * MINIMIZED_PORT_STEP)
   return { width: `${MINIMIZED_SIZE}px`, height: `${h}px` }
 })
 

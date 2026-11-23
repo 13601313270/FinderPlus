@@ -3,11 +3,9 @@ import { computed, onMounted, onUnmounted, provide, ref, watch, type Component }
 import { useNodePosition, type NodeLike } from '@renderer/composables/useNodePosition'
 import { nodeElementRef, type PortsOwnerLike } from '@renderer/canvas/elements'
 import { viewport } from '@renderer/canvas/viewport'
+import { MINIMIZED_SIZE, MINIMIZED_PORT_STEP } from '@renderer/canvas/minimizedNode'
 import { getNodeManifest } from '../../../main/nodePlugin'
 import NodePorts from './NodePorts.vue'
-
-/** 最小化状态下的固定尺寸（世界像素） */
-const MINIMIZED_SIZE = 80
 
 /**
  * 最小化时的外壳尺寸：高度按端口数量自适应，保证圆点不溢出。
@@ -15,7 +13,7 @@ const MINIMIZED_SIZE = 80
  */
 const minimizedSizeStyle = computed(() => {
   const count = Math.max(inputPortCount.value, outputPortCount.value)
-  const h = Math.max(MINIMIZED_SIZE, count * 12)
+  const h = Math.max(MINIMIZED_SIZE, count * MINIMIZED_PORT_STEP)
   return { width: `${MINIMIZED_SIZE}px`, height: `${h}px` }
 })
 
@@ -219,7 +217,7 @@ function onResizeEnd(): void {
   ]" :data-node-id="node.id" :data-node-type="node.type" :title="stateTooltip" :style="{
     left: `${position[0]}px`,
     top: `${position[1]}px`,
-    ...(minimized ? { width: `${MINIMIZED_SIZE}px`, height: `${Math.max(MINIMIZED_SIZE, Math.max(inputPortCount, outputPortCount) * 12)}px` } : {})
+    ...(minimized ? { width: `${MINIMIZED_SIZE}px`, height: `${Math.max(MINIMIZED_SIZE, Math.max(inputPortCount, outputPortCount) * MINIMIZED_PORT_STEP)}px` } : {})
   }" @contextmenu="onContextMenu">
     <!-- 两侧端口列：始终渲染（最小化/展开都要显示端口圆点），hide-label 让 label 消失 -->
     <div class="ports-col ports-col--left">

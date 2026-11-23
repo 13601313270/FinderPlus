@@ -4,7 +4,8 @@ import type { Node } from '../../../main/engine/node/Node'
 import { InputPort } from '../../../main/engine/port/InputPort'
 import { MethodPort } from '../../../main/engine/port/MethodPort'
 import { OutputPort } from '../../../main/engine/port/OutputPort'
-import { measurePortCenter, type PortSide, type Vec2 } from './elements'
+import { type PortSide, type Vec2 } from './elements'
+import { effectiveNodeBox } from './minimizedNode'
 
 /**
  * 连线的**纯几何**：把一条 Edge 算成「画布上从哪个端口连到哪个端口」。
@@ -203,12 +204,13 @@ function sideOfPort(port: OutputPort | InputPort): PortSide {
  * 端口锚点：圆点中心；圆点还没登记（节点刚挂载、或该节点类型没渲染 NodePorts）时，
  * 退回卡片对应侧边的中点——宁可端点粗略，也别让线凭空消失。
  *
- * 最小化节点特判：node.box 存的是展开状态的硬尺寸（比如 220×0），
- * 必须退回 DOM offsetWidth/offsetHeight 才能拿到真实外壳尺寸。
+ * 最小化节点特判：node.box 存的是展开状态的硬尺寸（比如 220×400），
+ * 必须按端口数量算出真实外壳高度才能让锚点对齐视觉。effectiveNodeBox()
+ * 封装了这套口径——mini 态用 80 固定宽 + max(80, 端口数×12) 自适应高，
+ * 展开态直接读 node.box。
  */
 function portAnchor(node: Node, port: OutputPort | InputPort, side: PortSide): Vec2 {
-  const width = (node.minimized ? 80 : node.box[0]);
-  const height = (node.minimized ? 80 : node.box[1]);
+  const { width, height } = effectiveNodeBox(node);
   if (port instanceof OutputPort) {
     const index = node.outputPorts.indexOf(port);
     if (index !== -1) {
@@ -230,7 +232,7 @@ function portAnchor(node: Node, port: OutputPort | InputPort, side: PortSide): V
     if (index !== -1) {
       return {
         x: node.worldPosition[0] + (width / (node.methodPorts.length + 1) * (index + 1)),
-        y: node.worldPosition[1] + (node.minimized ? 80 : node.box[1]),
+        y: node.worldPosition[1] + height,
       }
     }
   } else if (port instanceof InputPort) {
@@ -253,8 +255,8 @@ function portAnchor(node: Node, port: OutputPort | InputPort, side: PortSide): V
   const box = {
     x: node.worldPosition[0],
     y: node.worldPosition[1],
-    width: node.minimized ? 80 : node.box[0],
-    height: node.minimized ? 80 : node.box[1]
+    width,
+    height
   };
   if (side === 'out') {
     if (node.type === 'wire') {

@@ -10,6 +10,7 @@ import { FolderNode } from '../../main/nodePlugin/FolderNode/node'
 import { HarnessNode } from '../../main/nodePlugin/HarnessNode/node'
 import { ContainerNode } from '../../main/engine/node/ContainerNode'
 import { viewport, panViewport, zoomViewportAt, screenToWorld, setCanvasContainer, centerViewportOn, getCanvasContainer } from '@renderer/canvas/viewport'
+import { effectiveNodeBox } from '@renderer/canvas/minimizedNode'
 
 import {
   drawingMode,
@@ -1134,7 +1135,7 @@ function onGlobalPointerUp(e: PointerEvent): void {
     for (const node of workspaceScene.allNodes) {
       if (node === draggedNode) continue
       const [bx, by] = node.worldPosition
-      const [bw, bh] = node.box
+      const { width: bw, height: bh } = effectiveNodeBox(node)
       if (bw <= 0 || bh <= 0) continue // 无边界（轴为 0）不参与命中
       if (wx >= bx && wx <= bx + bw && wy >= by && wy <= by + bh) {
         if (node.isPositionAcceptNodeDrop(draggedNode)) {
@@ -1220,7 +1221,7 @@ function onWindowPointerMove(e: PointerEvent): void {
   for (const node of workspaceScene.allNodes) {
     if (node === draggedNode) continue
     const [bx, by] = node.worldPosition
-    const [bw, bh] = node.box
+    const { width: bw, height: bh } = effectiveNodeBox(node)
     if (bw <= 0 || bh <= 0) continue
     if (wx >= bx && wx <= bx + bw && wy >= by && wy <= by + bh) {
       if (node.testAcceptNodeDrop(draggedNode)) {

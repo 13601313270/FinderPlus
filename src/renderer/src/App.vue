@@ -1361,7 +1361,19 @@ async function bootstrapScene(): Promise<void> {
     node.initStateBySaveData(params)
   }
 
-  // —— 3. 边最后建（端口必须先存在）——
+  // —— 3. 恢复视口 + attachStorage ——
+  // （边已重建，端口已就绪）此时按各文件夹/子容器 initStateBySaveData 暂存的 pendingChildIds 收养子节点
+  for (const node of workspaceScene.allNodes) {
+    if (node instanceof FolderNode) {
+      node.adoptChildren(workspaceScene)
+    } else if (node instanceof HarnessNode) {
+      node.adoptAllChildren()
+    } else if (node instanceof ContainerNode) {
+      node.adoptAllChildren()
+    }
+  }
+
+  // —— 4. 边最后建（端口必须先存在）——
   for (const row of data?.edges ?? []) {
     const startNode = workspaceScene.getNode(row.startNodeId)
     const endNode = workspaceScene.getNode(row.endNodeId)
@@ -1378,17 +1390,6 @@ async function bootstrapScene(): Promise<void> {
     workspaceScene.connect(startPort, endPort, row.id)
   }
 
-  // —— 4. 恢复视口 + attachStorage ——
-  // （边已重建，端口已就绪）此时按各文件夹/子容器 initStateBySaveData 暂存的 pendingChildIds 收养子节点
-  for (const node of workspaceScene.allNodes) {
-    if (node instanceof FolderNode) {
-      node.adoptChildren(workspaceScene)
-    } else if (node instanceof HarnessNode) {
-      node.adoptAllChildren()
-    } else if (node instanceof ContainerNode) {
-      node.adoptAllChildren()
-    }
-  }
   if (data?.viewport) {
     viewport.x = data.viewport.x
     viewport.y = data.viewport.y

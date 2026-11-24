@@ -6,6 +6,7 @@ import { NumberValue } from '../../engine/data/NumberValue'
 import { StringValue } from '../../engine/data/StringValue'
 import { Value, type ValueKind } from '../../engine/data/Value'
 import { InputPort } from '../../engine/port/InputPort'
+import { MethodPort } from '../../engine/port/MethodPort'
 import { VideoFileValue } from '../../engine/data/VideoFileValue'
 import { AudioFileCollectionValue } from '../../engine/data/AudioFileCollectionValue'
 import { ImgFileCollectionValue } from '../../engine/data/ImgFileCollectionValue'
@@ -13,6 +14,7 @@ import { OutputPort } from '../../engine/port/OutputPort'
 import { Node } from '../../engine/node/Node'
 import { EdgeBatch } from '../../engine/graph/EdgeBatch'
 import type { Edge } from '../../engine/graph/Edge'
+import { clearLabel } from '../BufferNode/i18n'
 
 /** OutputPort 构造函数需要的 Value 子类形状（与 OutputPort.ts 里的 ValueClass 同构但未导出，这里内联） */
 type ValueClass = { readonly VALUE_NAME: ValueKind; prototype: Value; new (...args: any[]): Value }
@@ -126,6 +128,11 @@ export class PromiseAllNode extends Node {
       this.addPortPair(i)
     }
     this.updateBox()
+
+    // 清空方法端口：外部连线触发后，把所有输入端口复位到"未传入"状态
+    const clearPort = new MethodPort('clear', { label: clearLabel })
+    this.addMethod(clearPort)
+    clearPort.onTrigger(() => this.clear())
   }
 
   isPositionAcceptFileDrop(_relativeX: number, _relativeY: number): boolean {
@@ -269,6 +276,22 @@ export class PromiseAllNode extends Node {
   forceTrigger(): void {
     if (this.triggering) return
     this.triggerAllAvailable(true)
+  }
+
+  /**
+   * 清空：把所有输入端口复位到"未传入"状态，本轮已就绪标记全部清零。
+   *
+   * 除了清空 receivedSet，还要把每个 InputPort 的 lastReceiveValue/lastReceiveEdge 置空——
+   * 否则端口仍残留旧值，同值重发会被 fingerprint 去重卡掉，端口永远回不到"未传入"。
+   */
+  clear(): void {
+    this.receivedSet.clear()
+    for (const port of this.inputPortsList) {
+      port.lastReceiveValue = undefined
+      port.lastReceiveEdge = undefined
+    }
+    this.triggering = false
+    this.notifyChanged()
   }
 
   /**

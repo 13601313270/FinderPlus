@@ -23,14 +23,13 @@
  */
 
 import { readProviderKey as _readUnifiedKey } from '../../../shared/aiProviders'
-import type { ImageProviderId } from '../ImageGenNode/providers'
 
-/** TTS provider 复用 ImageGenNode 的 provider id（共用同一个 API Key 存储） */
-export type TtsProviderId = Extract<ImageProviderId, 'aliyun' | 'tokenplan'>
+/** TTS provider：现在独立于 ImageGenNode，加入了 DeepSeek */
+export type TtsProviderId = 'aliyun' | 'tokenplan' | 'deepseek'
 
 /** 旧数据兼容：dashscope → aliyun */
 function normalizeTtsProviderId(p: string): TtsProviderId {
-  const all: string[] = ['aliyun', 'tokenplan']
+  const all: string[] = ['aliyun', 'tokenplan', 'deepseek']
   const normalized = p === 'dashscope' ? 'aliyun' : p
   return (all.includes(normalized) ? normalized : 'aliyun') as TtsProviderId
 }
@@ -45,12 +44,13 @@ export type DashscopeTtsModelId = DashscopeLegacyModelId | DashscopeMaasSimpleMo
 export type TokenPlanSimpleModelId = 'qwen3-tts-flash' | 'qwen-audio-3.0-tts-flash' | 'qwen-audio-3.0-tts-plus'
 export type TokenPlanTtsModelId = TokenPlanSimpleModelId
 
-/** 请求体格式 —— 两套 API 体系各自独立枚举，互不混淆 */
+/** 请求体格式 —— 多套 API 体系各自独立枚举，互不混淆 */
 export type TtsRequestFormat =
   | 'dashscope-sync'      // DashScope 旧端点 multimodal-generation（qwen3-tts-flash / instruct-flash）
   | 'dashscope-maas'      // DashScope MAAS SpeechSynthesizer simple（qwen-audio-3.1-tts-flash / plus，支持 instruction，支持复刻 voice_id）
   | 'dashscope-audiogen'  // DashScope MAAS SpeechSynthesizer audiogen（qwen-audio-3.1-tts-next，支持参考音频克隆）
   | 'tokenplan-simple'    // Token Plan SpeechSynthesizer（仅 text + voice + format + sample_rate，无扩展字段）
+  | 'deepseek-tts'        // DeepSeek POST /v1/tools/tts（直接返回二进制音频流，voice_id 字段，自动语言检测）
 
 /** 端点类型：决定是否需要 workspaceId */
 export type TtsEndpointKind = 'dashscope' | 'maas'
@@ -216,6 +216,12 @@ export const TTS_VOICES_TOKENPLAN: readonly TtsVoice[] = [
   { id: 'longanlufeng', label: { zh: '龙安陆风 (男·普通话)', en: 'Longanlufeng (Mandarin M)' }, gender: 'male' }
 ]
 
+// DeepSeek TTS（2 种音色，支持中文/粤语/英语/日语/韩语等 10 种语言，自动检测）
+export const TTS_VOICES_DEEPSEEK: readonly TtsVoice[] = [
+  { id: 'stella', label: { zh: 'Stella (女)', en: 'Stella (F, default)' }, gender: 'female' },
+  { id: 'tide', label: { zh: 'Tide (男)', en: 'Tide (M)' }, gender: 'male' }
+]
+
 // —— 复刻音色数据结构 ——
 
 /** 音色状态（customization API 返回） */
@@ -249,6 +255,8 @@ const DASHSCOPE_MAAS_URL_TEMPLATE = 'https://{WorkspaceId}.cn-beijing.maas.aliyu
 /** 音色复刻 customization API（DashScope MAAS 端点） */
 export const DASHSCOPE_CUSTOMIZATION_URL_TEMPLATE = 'https://{WorkspaceId}.cn-beijing.maas.aliyuncs.com/api/v1/services/audio/tts/customization'
 const TOKENPLAN_TTS_URL = 'https://token-plan.cn-beijing.maas.aliyuncs.com/api/v1/services/audio/tts/SpeechSynthesizer'
+/** DeepSeek TTS 端点（直接返回二进制音频流） */
+const DEEPSEEK_TTS_URL = 'https://api.deepseek.com/v1/tools/tts'
 
 // —— Provider 预设模型表 ——
 
@@ -312,6 +320,18 @@ export const TTS_MODELS: Readonly<Record<string, TtsModelPreset>> = {
     defaultFormat: 'wav',
     defaultSampleRate: 24000,
     supportsCustomVoice: true
+  },
+
+  // —— DeepSeek TTS ——
+  // 注：DeepSeek TTS 是单一端点，无多模型概念；请求体字段名是 voice_id 不是 voice；
+  //   语言自动检测；输出直接是二进制音频流（wav 或 pcm），不走 output.audio.url 结构。
+  'deepseek-tts': {
+    provider: 'deepseek',
+    endpointKind: 'dashscope', // 占位，DeepSeek 不需要 workspaceId
+    requestFormat: 'deepseek-tts',
+    defaultVoice: 'stella',
+    voices: TTS_VOICES_DEEPSEEK,
+    defaultFormat: 'wav'
   }
 }
 
@@ -401,6 +421,8 @@ export function resolveTtsEndpoint(
   let url: string
   if (safeProvider === 'tokenplan') {
     url = TOKENPLAN_TTS_URL
+  } else if (safeProvider === 'deepseek') {
+    url = DEEPSEEK_TTS_URL
   } else if (preset?.endpointKind === 'maas') {
     url = DASHSCOPE_MAAS_URL_TEMPLATE.replace('{WorkspaceId}', workspaceId)
   } else {

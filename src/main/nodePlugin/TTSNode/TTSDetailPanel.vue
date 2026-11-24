@@ -266,9 +266,13 @@ function onCustomVoiceLabel(v: { voice_id: string; status?: string }): string {
       >
         <option value="aliyun">阿里云百炼</option>
         <option value="tokenplan">千问 Token Plan</option>
+        <option value="deepseek">DeepSeek</option>
       </select>
       <div class="detail-panel__hint" v-if="isTokenPlan">
         Token Plan 端点能力有限：不支持参考音频音色克隆，仅提供系统音色合成。
+      </div>
+      <div class="detail-panel__hint" v-else-if="provider === 'deepseek'">
+        DeepSeek TTS 支持 10 种语言自动检测，输出为 wav / pcm 音频流。
       </div>
     </div>
 
@@ -395,8 +399,8 @@ function onCustomVoiceLabel(v: { voice_id: string; status?: string }): string {
       </template>
     </div>
 
-    <!-- 语言（仅 DashScope 旧端点 qwen3-tts-flash） -->
-    <div v-if="!isTokenPlan && !isMaas" class="detail-panel__section">
+    <!-- 语言（仅阿里云 DashScope 旧端点 qwen3-tts-flash 支持手动选语言；DeepSeek 自动检测，Token Plan 和 MAAS 端点不支持） -->
+    <div v-if="!isTokenPlan && !isMaas && provider !== 'deepseek'" class="detail-panel__section">
       <label class="detail-panel__label">{{ t('languageLabel') }}</label>
       <select
         class="detail-panel__select"

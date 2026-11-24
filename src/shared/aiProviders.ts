@@ -50,7 +50,7 @@ export interface AiProviderPreset {
 export const AI_PROVIDERS: Readonly<Record<AiProviderId, AiProviderPreset>> = {
   deepseek: {
     label: 'DeepSeek',
-    capabilities: ['llm'],
+    capabilities: ['llm', 'tts'],
     requiresKey: true
   },
   openai: {

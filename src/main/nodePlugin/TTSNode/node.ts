@@ -625,9 +625,14 @@ export class TTSNode extends Node {
     try {
       const endpoint = resolveTtsEndpoint(this.provider, this.model, this.workspaceId)
       if (!endpoint.key) {
-        const label = this.provider === 'tokenplan'
-          ? '千问 Token Plan API Key 未配置。请先在设置页填写千问 Token Plan 的 API Key。'
-          : '阿里云百炼 API Key 未配置。请先在设置页填写阿里云百炼的 API Key。'
+        let label: string
+        if (this.provider === 'deepseek') {
+          label = 'DeepSeek API Key 未配置。请先在设置页填写 DeepSeek 的 API Key。'
+        } else if (this.provider === 'tokenplan') {
+          label = '千问 Token Plan API Key 未配置。请先在设置页填写千问 Token Plan 的 API Key。'
+        } else {
+          label = '阿里云百炼 API Key 未配置。请先在设置页填写阿里云百炼的 API Key。'
+        }
         throw new Error(label)
       }
 
@@ -703,6 +708,15 @@ export class TTSNode extends Node {
           model: endpoint.model,
           input: audiogenInput
         })
+      } else if (endpoint.requestFormat === 'deepseek-tts') {
+        // DeepSeek TTS：POST /v1/tools/tts
+        // 请求体字段名是 voice_id（不是 voice），语言自动检测，输出直接是二进制音频流
+        bodyStr = JSON.stringify({
+          text,
+          voice_id: effectiveVoice,
+          format: endpoint.defaultFormat ?? 'wav',
+          filter_markdown: true
+        })
       } else {
         // DashScope MAAS Audiogen：qwen-audio-3.1-tts-next（支持参考音频音色克隆）
         const audiogenInput: Record<string, unknown> = {
@@ -769,37 +783,64 @@ export class TTSNode extends Node {
 
       if (this.requestId !== myRequestId) return // stale
 
-      const data = await res.json()
-      const root = data as Record<string, unknown>
-      const output = root?.output as Record<string, unknown> | undefined
-      if (!res.ok) {
-        const msg = root?.message ?? output?.message ?? `TTS 请求失败（${res.status} ${res.statusText}）`
-        throw new Error(String(msg))
+      let bytes: Uint8Array
+      let actualMime: string
+      let actualExt: string
+
+      if (endpoint.requestFormat === 'deepseek-tts') {
+        // —— DeepSeek：成功直接返回二进制音频流，失败返回 JSON 错误
+        if (!res.ok) {
+          // 尝试解析 JSON 错误体
+          let errMsg = `DeepSeek TTS 请求失败（${res.status} ${res.statusText}）`
+          try {
+            const errData = await res.json()
+            const errObj = errData as Record<string, unknown>
+            errMsg = String(errObj?.message ?? errObj?.error ?? errMsg)
+          } catch { /* 解析失败用默认消息 */ }
+          throw new Error(errMsg)
+        }
+        const serverContentType = res.headers.get('content-type') ?? 'audio/wav'
+        const blob = await res.blob()
+        actualMime = blob.type || serverContentType.split(';')[0].trim() || outMime
+        actualExt = mimeToExt(actualMime) ?? outExt
+        bytes = new Uint8Array(await blob.arrayBuffer())
+        console.log('[TTS/DeepSeek] bytes.length:', bytes.length, 'mime:', actualMime)
+      } else {
+        // —— 阿里云系：先解析 JSON，拿 output.audio.url 再二次下载
+        const data = await res.json()
+        const root = data as Record<string, unknown>
+        const output = root?.output as Record<string, unknown> | undefined
+        if (!res.ok) {
+          const msg = root?.message ?? output?.message ?? `TTS 请求失败（${res.status} ${res.statusText}）`
+          throw new Error(String(msg))
+        }
+
+        if (this.requestId !== myRequestId) return // stale
+
+        // 2. 从响应体抠 audio URL：output.audio.url
+        const audio = output?.audio as Record<string, unknown> | undefined
+        const audioUrl = audio?.url
+        if (typeof audioUrl !== 'string' || !audioUrl) {
+          throw new Error('响应里没找到音频 URL')
+        }
+
+        // 3. 下载（http → https 绕过 CSP connect-src 限制）
+        const httpsUrl = audioUrl.replace(/^http:\/\//i, 'https://')
+        const audioRes = await fetch(httpsUrl, { signal: controller.signal })
+        if (!audioRes.ok) throw new Error(`下载音频失败（${audioRes.status} ${audioRes.statusText}）`)
+        const serverContentType = audioRes.headers.get('content-type') ?? '(none)'
+        console.log('[TTS] server content-type:', serverContentType, 'url:', audioUrl)
+        const blob = await audioRes.blob()
+        console.log('[TTS] blob.size:', blob.size, 'blob.type:', blob.type)
+        bytes = new Uint8Array(await blob.arrayBuffer())
+        console.log('[TTS] bytes.length:', bytes.length, 'first 16 bytes (hex):',
+          Array.from(bytes.slice(0, 16)).map(b => b.toString(16).padStart(2, '0')).join(' '))
+        actualMime = blob.type || serverContentType.split(';')[0].trim() || outMime
+        actualExt = mimeToExt(actualMime) ?? outExt
       }
 
       if (this.requestId !== myRequestId) return // stale
 
-      // 2. 从响应体抠 audio URL：output.audio.url
-      const audio = output?.audio as Record<string, unknown> | undefined
-      const audioUrl = audio?.url
-      if (typeof audioUrl !== 'string' || !audioUrl) {
-        throw new Error('响应里没找到音频 URL')
-      }
-
-      // 3. 下载（http → https 绕过 CSP connect-src 限制）
-      const httpsUrl = audioUrl.replace(/^http:\/\//i, 'https://')
-      const audioRes = await fetch(httpsUrl, { signal: controller.signal })
-      if (!audioRes.ok) throw new Error(`下载音频失败（${audioRes.status} ${audioRes.statusText}）`)
-      const serverContentType = audioRes.headers.get('content-type') ?? '(none)'
-      console.log('[TTS] server content-type:', serverContentType, 'url:', audioUrl)
-      const blob = await audioRes.blob()
-      console.log('[TTS] blob.size:', blob.size, 'blob.type:', blob.type)
-      const bytes = new Uint8Array(await blob.arrayBuffer())
-      console.log('[TTS] bytes.length:', bytes.length, 'first 16 bytes (hex):',
-        Array.from(bytes.slice(0, 16)).map(b => b.toString(16).padStart(2, '0')).join(' '))
-      // 用服务端返回的实际 content-type 替代硬编码，更靠谱
-      const actualMime = blob.type || serverContentType.split(';')[0].trim() || outMime
-      const actualExt = mimeToExt(actualMime) ?? outExt
       const ab = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer
       const fileName = `tts-${Date.now()}.${actualExt}`
       const file = new File([ab], fileName, { type: actualMime })
@@ -906,7 +947,7 @@ export class TTSNode extends Node {
 
     // provider：有存就用存的；没有存（兼容旧数据），根据 model 反推
     const storedProvider = state.provider as TtsProviderId | string | undefined
-    if (storedProvider === 'aliyun' || storedProvider === 'dashscope' || storedProvider === 'tokenplan') {
+    if (storedProvider === 'aliyun' || storedProvider === 'dashscope' || storedProvider === 'tokenplan' || storedProvider === 'deepseek') {
       // dashscope 归一化为 aliyun
       this.provider = storedProvider === 'dashscope' ? 'aliyun' : (storedProvider as TtsProviderId)
     } else {

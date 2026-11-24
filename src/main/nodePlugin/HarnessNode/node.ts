@@ -1112,6 +1112,118 @@ async (args) => {
   }
 }`
   ))
+
+  // 9. 抓取 URL —— renderer 里 fetch + strip HTML tag 返回纯文本，任何 provider 都能用的兜底联网
+  registry.registerBuiltin(new BuiltinTool(
+    {
+      type: 'function',
+      function: {
+        name: 'fetch_url',
+        description: '抓取一个网页 URL 的内容，自动剥离 HTML/script/style 标签，返回纯净的可读文本。可用于：阅读文档、提取网页数据、查最新信息。',
+        parameters: {
+          type: 'object',
+          properties: {
+            url: { type: 'string', description: '要抓取的 URL（http:// 或 https:// 开头）' },
+            max_chars: { type: 'number', description: '最大返回字符数，默认 10000（约 1 万中文字），超过会截断' },
+            timeout: { type: 'number', description: '超时毫秒数，默认 15000（15 秒）' }
+          },
+          required: ['url']
+        }
+      }
+    },
+    async (args) => {
+      const url = String(args.url ?? '').trim()
+      if (!url) return JSON.stringify({ error: 'url 不能为空' })
+      if (!/^https?:\/\//i.test(url)) {
+        return JSON.stringify({ error: 'url 必须以 http:// 或 https:// 开头' })
+      }
+
+      const maxChars = Math.max(100, Math.min(100_000, Number(args.max_chars ?? 10_000)))
+      const timeoutMs = Math.max(1000, Math.min(120_000, Number(args.timeout ?? 15_000)))
+
+      const controller = new AbortController()
+      const timer = setTimeout(() => controller.abort(), timeoutMs)
+
+      let html = ''
+      try {
+        const resp = await fetch(url, { signal: controller.signal })
+        if (!resp.ok) {
+          return JSON.stringify({ error: `HTTP ${resp.status} ${resp.statusText}` })
+        }
+        html = await resp.text()
+      } catch (e) {
+        const msg = e instanceof Error ? e.message : String(e)
+        if (msg.includes('aborted')) return JSON.stringify({ error: `抓取超时（${timeoutMs}ms）` })
+        return JSON.stringify({ error: `抓取失败: ${msg}` })
+      } finally {
+        clearTimeout(timer)
+      }
+
+      // strip HTML 标签：移除 script/style/head/注释，再把剩余标签替换成空格
+      let text = html
+        .replace(/<script[\s\S]*?<\/script>/gi, '')
+        .replace(/<style[\s\S]*?<\/style>/gi, '')
+        .replace(/<head[\s\S]*?<\/head>/gi, '')
+        .replace(/<!--[\s\S]*?-->/g, '')
+        .replace(/<[^>]+>/g, ' ')
+        .replace(/&nbsp;/g, ' ')
+        .replace(/&amp;/g, '&')
+        .replace(/&lt;/g, '<')
+        .replace(/&gt;/g, '>')
+        .replace(/&quot;/g, '"')
+        .replace(/&#\d+;/g, '')
+        .replace(/\s+/g, ' ')
+        .trim()
+
+      // 截断
+      if (text.length > maxChars) {
+        text = text.slice(0, maxChars) + '\n...(已截断，原文更长)'
+      }
+      return text
+    },
+    `// fetch_url：renderer 里 fetch + strip HTML tag，任何 provider 都能用的兜底联网
+async (args) => {
+  const url = String(args.url ?? '').trim()
+  if (!url) return JSON.stringify({ error: 'url 不能为空' })
+  if (!/^https?:\\/\\//i.test(url)) {
+    return JSON.stringify({ error: 'url 必须以 http:// 或 https:// 开头' })
+  }
+  const maxChars = Math.max(100, Math.min(100000, Number(args.max_chars ?? 10000)))
+  const timeoutMs = Math.max(1000, Math.min(120000, Number(args.timeout ?? 15000)))
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), timeoutMs)
+  let html = ''
+  try {
+    const resp = await fetch(url, { signal: controller.signal })
+    if (!resp.ok) return JSON.stringify({ error: \`HTTP \${resp.status} \${resp.statusText}\` })
+    html = await resp.text()
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e)
+    if (msg.includes('aborted')) return JSON.stringify({ error: \`抓取超时（\${timeoutMs}ms）\` })
+    return JSON.stringify({ error: \`抓取失败: \${msg}\` })
+  } finally {
+    clearTimeout(timer)
+  }
+  let text = html
+    .replace(/<script[\\s\\S]*?<\\/script>/gi, '')
+    .replace(/<style[\\s\\S]*?<\\/style>/gi, '')
+    .replace(/<head[\\s\\S]*?<\\/head>/gi, '')
+    .replace(/<!--[\\s\\S]*?-->/g, '')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#\\d+;/g, '')
+    .replace(/\\s+/g, ' ')
+    .trim()
+  if (text.length > maxChars) {
+    text = text.slice(0, maxChars) + '\\n...(已截断，原文更长)'
+  }
+  return text
+}`
+  ))
 }
 
 // ─── 多语言 label ───

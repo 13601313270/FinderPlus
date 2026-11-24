@@ -40,6 +40,7 @@ const jsonMode = ref(false)
 const chatMode = ref(false)
 const autoCall = ref(false)
 const autoCallOnSystem = ref(false)
+const enableWebSearch = ref(false)
 const localSystem = ref('')
 const systemConnected = ref(false)
 const localPrompt = ref('')
@@ -59,6 +60,7 @@ const currentDefaultModel = computed(() => LLM_PROVIDERS[provider.value as LLMPr
 const currentPresetUrl = computed(() => LLM_PROVIDERS[provider.value as LLMProvider]?.url ?? '')
 const modelListForProvider = computed(() => modelLists.value[provider.value as LLMProvider] ?? [])
 const chatCount = computed(() => chatHistory.value.length)
+const providerSupportsNativeWeb = computed(() => llmNode.value?.providerSupportsNativeWeb ?? false)
 
 /** 下拉框里的选项：远程列表 + 当前 model（不在远程列表里就补进去）+ 默认模型（兜底） */
 const modelSelectOptions = computed<string[]>(() => {
@@ -162,6 +164,7 @@ function sync(node: LLMNode): void {
   chatMode.value = node.displayChatMode
   autoCall.value = node.displayAutoCall
   autoCallOnSystem.value = node.displayAutoCallOnSystem
+  enableWebSearch.value = node.displayEnableWebSearch
   localSystem.value = node.displayLocalSystem
   systemConnected.value = node.displaySystemConnected
   localPrompt.value = node.displayLocalPrompt
@@ -201,6 +204,12 @@ function onAutoCallOnSystemChange(e: Event): void {
   const val = (e.target as HTMLInputElement).checked
   autoCallOnSystem.value = val
   llmNode.value?.setAutoCallOnSystem(val)
+}
+
+function onEnableWebSearchChange(e: Event): void {
+  const val = (e.target as HTMLInputElement).checked
+  enableWebSearch.value = val
+  llmNode.value?.setEnableWebSearch(val)
 }
 
 function onSystemInput(e: Event): void {
@@ -361,6 +370,10 @@ function onPickLocalModel(e: Event): void {
         <label v-if="provider === 'deepseek'" class="detail-panel__toggle">
           <input type="checkbox" :checked="jsonMode" @change="onJsonModeChange" />
           <span>JSON 模式</span>
+        </label>
+        <label v-if="providerSupportsNativeWeb" class="detail-panel__toggle">
+          <input type="checkbox" :checked="enableWebSearch" @change="onEnableWebSearchChange" />
+          <span>{{ t('webSearch') }}</span>
         </label>
         <label class="detail-panel__toggle">
           <input type="checkbox" :checked="chatMode" @change="onChatModeChange" />

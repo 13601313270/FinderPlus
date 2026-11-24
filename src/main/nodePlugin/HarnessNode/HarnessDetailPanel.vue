@@ -62,11 +62,11 @@ function onToggleAllowToolDefine(e: Event) {
   nodeRef.value?.setAllowToolDefine(v)
 }
 
-// 内置工具开关（只展示 5 个常用纯函数工具；define_tool/remove_tool/ask_user 不由这里控制）
-const BUILTIN_SWITCHES = ['json_parse', 'json_get', 'regex_extract', 'url_encode', 'string_replace'] as const
+// 内置工具开关（只展示常用工具；define_tool/remove_tool/ask_user 不由这里控制）
+const BUILTIN_SWITCHES = ['json_parse', 'json_get', 'regex_extract', 'url_encode', 'string_replace', 'fetch_url'] as const
 type BuiltinSwitchName = typeof BUILTIN_SWITCHES[number]
 const builtinSwitches = ref<Record<BuiltinSwitchName, boolean>>({
-  json_parse: true, json_get: true, regex_extract: true, url_encode: true, string_replace: true
+  json_parse: true, json_get: true, regex_extract: true, url_encode: true, string_replace: true, fetch_url: true
 })
 function onToggleBuiltin(name: BuiltinSwitchName) {
   const next = !builtinSwitches.value[name]
@@ -80,7 +80,8 @@ const BUILTIN_LABELS: Record<BuiltinSwitchName, string> = {
   json_get: 'JSON 取值',
   regex_extract: '正则提取',
   url_encode: 'URL 编码/解码',
-  string_replace: '字符串替换'
+  string_replace: '字符串替换',
+  fetch_url: '网页抓取'
 }
 
 // ── Prompt 编辑区（从 render.vue 迁移来） ──

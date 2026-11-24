@@ -61,6 +61,52 @@ export interface RawChatResponse {
     type: 'function'
     function: { name: string; arguments: string }
   }>
+  /** content_blocks 模式下的原始 content 数组（供 chatHistory 多轮回传用）；standard 模式下 undefined */
+  rawContentBlocks?: Array<{ type: string; [k: string]: unknown }>
+}
+
+// ─── Provider 能力抽象层 ───
+
+/** 服务端原生联网工具的声明格式（塞进 Chat Completions API 的 tools 数组） */
+export interface NativeWebToolDecl {
+  /** Chat Completions API 下的 type 字段，如 "deepseek_web_search" / "deepseek_read_url" */
+  type: string
+}
+
+/** Provider 能力描述——查表驱动，无硬编码 provider 特判 */
+interface ProviderCapabilities {
+  /** 是否支持服务端原生联网工具（search / read_url 等） */
+  supportsNativeWebTools: boolean
+  /** 开启联网时要塞进 Chat Completions API tools 数组的声明列表 */
+  nativeWebTools?: NativeWebToolDecl[]
+  /** response.message.content 是纯 string 还是 content[] 块数组 */
+  responseFormat: 'standard' | 'content_blocks'
+}
+
+/**
+ * 所有 Provider 的能力声明。
+ * 当前只有 deepseek-flash 完整支持服务端原生联网；其他 Provider 先填默认值，
+ * 等确认各自的原生联网接口后再补对应字段（只改这张表，不动其他代码）。
+ */
+const PROVIDER_CAPABILITIES: Record<LLMProviderId, ProviderCapabilities> = {
+  deepseek: {
+    supportsNativeWebTools: true,
+    nativeWebTools: [
+      { type: 'deepseek_web_search' },
+      { type: 'deepseek_read_url' }
+    ],
+    responseFormat: 'content_blocks'
+  },
+  openai:        { supportsNativeWebTools: false, responseFormat: 'standard' },
+  kimi:          { supportsNativeWebTools: false, responseFormat: 'standard' },
+  aliyun:        { supportsNativeWebTools: false, responseFormat: 'standard' },
+  glm:           { supportsNativeWebTools: false, responseFormat: 'standard' },
+  minimax:       { supportsNativeWebTools: false, responseFormat: 'standard' },
+  groq:          { supportsNativeWebTools: false, responseFormat: 'standard' },
+  mistral:       { supportsNativeWebTools: false, responseFormat: 'standard' },
+  siliconflow:   { supportsNativeWebTools: false, responseFormat: 'standard' },
+  tokenplan:     { supportsNativeWebTools: false, responseFormat: 'standard' },
+  local:         { supportsNativeWebTools: false, responseFormat: 'standard' }
 }
 
 /** Provider 预设（与渲染层 useLLMSettings 的 LLM_PROVIDERS 保持一致） */
@@ -125,6 +171,9 @@ export class LLMNode extends Node {
   private provider: LLMProviderId = 'deepseek'
   private model = ''       // 空串表示用 PROVIDER_PRESETS[provider].defaultModel
   private jsonMode = false // 仅 deepseek 有效
+
+  /** 是否启用服务端原生联网（仅对 supportsNativeWebTools 的 provider 生效，如 deepseek-flash） */
+  private enableWebSearch = false
 
   /** 输入端口：系统提示词 */
   readonly systemInput = new InputPort('system', {
@@ -288,6 +337,20 @@ export class LLMNode extends Node {
     this.textOutput = this.buildOutputPort(v)
     this.addOutput(this.textOutput)
     this.response = ''
+    this.notifyChanged()
+  }
+
+  /** 当前 provider 是否支持服务端原生联网 —— UI 据此决定要不要显示联网开关 */
+  get providerSupportsNativeWeb(): boolean {
+    return PROVIDER_CAPABILITIES[this.provider]?.supportsNativeWebTools ?? false
+  }
+
+  /** 是否启用服务端原生联网 —— UI 读/写；仅 providerSupportsNativeWeb=true 时生效 */
+  get displayEnableWebSearch(): boolean { return this.enableWebSearch }
+  setEnableWebSearch(v: boolean): void {
+    if (this.enableWebSearch === v) return
+    this.enableWebSearch = v
+    this.response = '' // 模式切换后清掉旧的联网回复，避免残留
     this.notifyChanged()
   }
 
@@ -525,7 +588,11 @@ export class LLMNode extends Node {
     void this.fetchAndCommit(system, prompt, myRequestId)
   }
 
-  /** 抽出来的原始 fetch：provider + model 配置在本节点，messages + tools 由调用方传入 */
+  /**
+   * 抽出来的原始 fetch：provider + model 配置在本节点，messages + tools 由调用方传入。
+   * Provider 原生联网工具（如 deepseek_web_search）由 enableWebSearch 开关控制查表注入，
+   * 不硬编码 provider 特判——所有联网能力走 PROVIDER_CAPABILITIES 表驱动。
+   */
   private async doRawFetch(
     messages: ChatMessage[],
     tools?: unknown[],
@@ -536,14 +603,26 @@ export class LLMNode extends Node {
       throw new Error(`LLM 节点未配置 API Key（provider: ${this.provider}）`)
     }
     const { url, model } = resolveEndpoint(this.provider, this.model)
+    const caps = PROVIDER_CAPABILITIES[this.provider]
+
+    // —— 合并 tools：调用方传入的 function calling tools + provider 原生联网工具声明 ——
+    const toolList: unknown[] = []
+    if (tools && tools.length > 0) {
+      toolList.push(...tools)
+    }
+    if (this.enableWebSearch && caps?.supportsNativeWebTools && caps.nativeWebTools) {
+      for (const decl of caps.nativeWebTools) {
+        toolList.push({ type: decl.type })
+      }
+    }
 
     const body: Record<string, unknown> = {
       model,
       messages,
       stream: false
     }
-    if (tools && tools.length > 0) {
-      body.tools = tools
+    if (toolList.length > 0) {
+      body.tools = toolList
     }
     if (this.provider === 'deepseek' && this.jsonMode) {
       body.response_format = { type: 'json_object' }
@@ -595,8 +674,40 @@ export class LLMNode extends Node {
     }
 
     const msg = data?.choices?.[0]?.message
+    const rawContent = msg?.content
+
+    // —— 响应解析：content 可能是 string（标准模式）或 content[] 数组块（服务端原生联网模式）——
+    if (typeof rawContent === 'string') {
+      // standard 模式：纯字符串回复
+      return {
+        content: rawContent.length > 0 ? rawContent : null,
+        tool_calls: Array.isArray(msg?.tool_calls) ? msg.tool_calls : undefined
+      }
+    }
+
+    if (Array.isArray(rawContent)) {
+      // content_blocks 模式（如 deepseek-flash 开了原生联网）
+      // 从 content 数组里提取所有 type='text' 块的 text 字段，用 "\n" 拼接成最终回复
+      const textParts: string[] = []
+      for (const block of rawContent) {
+        if (block && typeof block === 'object' && block.type === 'text' && typeof block.text === 'string') {
+          textParts.push(block.text)
+        }
+      }
+      const text = textParts.join('\n')
+      return {
+        content: text.length > 0 ? text : null,
+        // content_blocks 模式下 tool_calls 一般不出现（服务端原生工具不算 function calling），
+        // 但兜底解析一下防止意外
+        tool_calls: Array.isArray(msg?.tool_calls) ? msg.tool_calls : undefined,
+        // 原样保存 content[] 数组——多轮对话时需要回传（deepseek 要求 content_blocks 原样回传）
+        rawContentBlocks: rawContent as Array<{ type: string; [k: string]: unknown }>
+      }
+    }
+
+    // 兜底：既不是 string 也不是数组 → content 为 null
     return {
-      content: typeof msg?.content === 'string' ? msg.content : null,
+      content: null,
       tool_calls: Array.isArray(msg?.tool_calls) ? msg.tool_calls : undefined
     }
   }
@@ -644,10 +755,12 @@ export class LLMNode extends Node {
     let content: string | null = null
     let errMsg = ''
     let aborted = false
+    /** doRawFetch 的完整返回（含 rawContentBlocks，供 chatHistory 多轮回传用） */
+    let fetchResp: RawChatResponse | null = null
 
     try {
-      const resp = await this.doRawFetch(messages, undefined, controller.signal)
-      content = resp.content
+      fetchResp = await this.doRawFetch(messages, undefined, controller.signal)
+      content = fetchResp.content
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') {
         aborted = true
@@ -668,9 +781,14 @@ export class LLMNode extends Node {
       this.status = 'done'
 
       // 连续对话模式：追加 user + assistant 到历史
+      // content_blocks 模式下 assistant.content 存完整的 content[] 数组（deepseek 多轮要求原样回传）
+      // standard 模式下存 string（原有行为）
       if (this.chatMode) {
         this.chatHistory.push({ role: 'user', content: prompt })
-        this.chatHistory.push({ role: 'assistant', content })
+        const assistantContent: string | Array<{ type: string; [k: string]: unknown }> = fetchResp?.rawContentBlocks
+          ? fetchResp.rawContentBlocks
+          : (content ?? '')
+        this.chatHistory.push({ role: 'assistant', content: assistantContent })
       }
 
       if (this.jsonMode) {
@@ -845,6 +963,7 @@ export class LLMNode extends Node {
       provider: this.provider,
       model: this.model,
       jsonMode: this.jsonMode,
+      enableWebSearch: this.enableWebSearch,
       autoCall: this.autoCall,
       autoCallOnSystem: this.autoCallOnSystem,
       localSystem: this.localSystem,
@@ -886,15 +1005,24 @@ export class LLMNode extends Node {
     if (typeof state.chatMode === 'boolean') {
       this.chatMode = state.chatMode
     }
+    if (typeof state.enableWebSearch === 'boolean') {
+      this.enableWebSearch = state.enableWebSearch
+    }
     if (Array.isArray(state.chatHistory)) {
       const cleaned: ChatMessage[] = []
       for (const item of state.chatHistory) {
         if (
           item && typeof item === 'object' &&
-          (item.role === 'user' || item.role === 'assistant') &&
-          typeof item.content === 'string'
+          (item.role === 'user' || item.role === 'assistant')
         ) {
-          cleaned.push({ role: item.role, content: item.content })
+          // content 可能是 string（standard 模式）或 content_blocks 数组（服务端原生联网模式）
+          const content = item.content
+          if (
+            (typeof content === 'string' && content.length > 0) ||
+            (Array.isArray(content) && content.length > 0)
+          ) {
+            cleaned.push({ role: item.role, content })
+          }
         }
       }
       this.chatHistory = cleaned

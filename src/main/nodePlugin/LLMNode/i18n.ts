@@ -400,5 +400,24 @@ export const messages = {
     vi: 'Việc suy luận hiện tại sẽ bị gián đoạn và không có kết quả một phần nào được lưu. Bạn có chắc không?',
     tr: 'Mevcut çıkarım kesintiye uğrayacak ve kısmi sonuç kaydedilmeyecek. Emin misiniz?',
     it: 'L’inferenza corrente verrà interrotta e nessun risultato parziale verrà salvato. Confermi?'
+  },
+
+  // —— 服务端原生联网 ——
+  webSearch: {
+    zh: '联网搜索',
+    en: 'Web search',
+    ja: 'ウェブ検索',
+    ko: '웹 검색',
+    es: 'Búsqueda web',
+    ar: 'بحث عبر الويب',
+    fr: 'Recherche web',
+    pt: 'Pesquisa na web',
+    ru: 'Поиск в интернете',
+    hi: 'वेब खोज',
+    id: 'Pencarian web',
+    de: 'Web-Suche',
+    vi: 'Tìm kiếm web',
+    tr: 'Web araması',
+    it: 'Ricerca web'
   }
 } satisfies Record<string, LocalizedText>

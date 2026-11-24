@@ -14,6 +14,12 @@ import {
   saveAiGlobalConfig,
   type AiProviderId
 } from '../../../shared/aiProviders'
+import {
+  SEARCH_PROVIDERS,
+  loadSearchGlobalConfig,
+  saveSearchGlobalConfig,
+  type SearchProviderId
+} from '../../../shared/searchProviders'
 import { usePaletteSettings } from '@renderer/composables/usePaletteSettings'
 import { useThemeSettings } from '@renderer/composables/useThemeSettings'
 import {
@@ -84,6 +90,41 @@ function saveAIDraft(): void {
   saveAiGlobalConfig(cfg)
   console.log('[SettingsDialog] saveAIDraft done, cfg.providers=', JSON.stringify(cfg.providers, (_, v) => typeof v === 'string' && v.length > 6 ? v.slice(0, 3) + '...' : v))
 }
+
+// —— 联网搜索 Provider 配置（输入即自动保存） ——
+const searchDraftProvider = ref<SearchProviderId>('brave')
+const searchDraftKeys = ref<Record<string, string>>({})
+const searchKeyVisible = ref<Record<string, boolean>>({})
+
+const searchProvidersAll = computed(() => Object.entries(SEARCH_PROVIDERS) as [SearchProviderId, typeof SEARCH_PROVIDERS[SearchProviderId]][])
+const searchProvidersRequireKey = computed(() => searchProvidersAll.value.filter(([, p]) => p.requiresKey))
+
+function toggleSearchKeyVisible(key: string): void {
+  searchKeyVisible.value[key] = !searchKeyVisible.value[key]
+}
+
+function clearSearchKey(id: SearchProviderId): void {
+  searchDraftKeys.value = { ...searchDraftKeys.value, [id]: '' }
+}
+
+function loadSearchDraft(): void {
+  const cfg = loadSearchGlobalConfig()
+  searchDraftProvider.value = cfg.provider
+  const fresh: Record<string, string> = {}
+  for (const [id, preset] of searchProvidersAll.value) {
+    if (preset.requiresKey) fresh[id] = cfg.keys[id] ?? ''
+  }
+  searchDraftKeys.value = fresh
+}
+
+function saveSearchDraft(): void {
+  const cfg = loadSearchGlobalConfig()
+  cfg.provider = searchDraftProvider.value
+  for (const id of Object.keys(searchDraftKeys.value) as SearchProviderId[]) {
+    cfg.keys[id] = searchDraftKeys.value[id]?.trim() ?? ''
+  }
+  saveSearchGlobalConfig(cfg)
+}
 const { hiddenTypes, toggleHidden, showAll } = usePaletteSettings()
 const { theme, resetTheme } = useThemeSettings()
 const {
@@ -113,19 +154,20 @@ const {
 } = useOssBuckets()
 
 /** 左侧选中的分类 */
-type SectionKey = 'general' | 'appearance' | 'ai' | 'localAI' | 'nodes' | 'browser' | 'feishu' | 'oss' | 'canvases'
+type SectionKey = 'general' | 'appearance' | 'ai' | 'search' | 'localAI' | 'nodes' | 'browser' | 'feishu' | 'oss' | 'canvases'
 const activeSection = ref<SectionKey>('general')
 
 /** 本地AI模型内部 tab：'llm' = 大语言模型，'image' = 文生图 */
 const localAITab = ref<'llm' | 'image'>('llm')
 
-const SECTION_ORDER: SectionKey[] = ['general', 'appearance', 'ai', 'localAI', 'nodes', 'browser', 'feishu', 'oss', 'canvases']
+const SECTION_ORDER: SectionKey[] = ['general', 'appearance', 'ai', 'search', 'localAI', 'nodes', 'browser', 'feishu', 'oss', 'canvases']
 
 function sectionLabel(key: SectionKey): string {
   switch (key) {
     case 'general':    return t('settingsDialog.groupGeneral')
     case 'appearance': return t('settingsDialog.groupAppearance')
     case 'ai':         return t('settingsDialog.groupCloudAI')
+    case 'search':     return '联网搜索'
     case 'localAI':    return '本地AI模型'
     case 'nodes':      return t('settingsDialog.groupNodes')
     case 'browser':    return t('settingsDialog.groupBrowser')
@@ -137,6 +179,7 @@ function sectionLabel(key: SectionKey): string {
 watch(visible, (v) => {
   if (v) {
     loadAIDraft()
+    loadSearchDraft()
     // 兼容旧的 targetSection：localLLM / localImage → 统一路由到 localAI 并设子 tab
     const rawRequested = targetSection.value as string | null
     if (rawRequested === 'localLLM' || rawRequested === 'localImage') {
@@ -394,6 +437,11 @@ watch(aiDraftKeys, () => {
     // 1.2s 后回到 idle
     setTimeout(() => { aiSaveState.value = 'idle' }, 1200)
   }, 300)
+}, { deep: true })
+
+// —— 搜索配置自动保存（provider 选择 + Key 输入） ——
+watch([searchDraftProvider, searchDraftKeys], () => {
+  saveSearchDraft()
 }, { deep: true })
 
 // —— 清空画布 ——
@@ -1535,6 +1583,168 @@ async function onDeleteCanvas(id: string, name: string): Promise<void> {
               </section>
             </template>
 
+            <!-- ========== 联网搜索 Provider ========== -->
+            <template v-if="activeSection === 'search'">
+              <section class="gs-section">
+                <h4 class="gs-section__title">联网搜索服务</h4>
+                <p class="gs-section__hint">
+                  HarnessNode 的 web_search 内置工具会使用这里配置的服务进行联网搜索。
+                  选中一个 provider 并填入 Key（免费 provider 无需 Key），输入后自动保存。
+                </p>
+
+                <!-- Provider 选择下拉 -->
+                <div class="gs-llm__key-row" style="align-items: flex-start; margin-bottom: 16px;">
+                  <div class="gs-llm__key-header">
+                    <span class="gs-llm__key-label">当前使用</span>
+                  </div>
+                  <div class="gs-llm__key-input-row">
+                    <select
+                      :value="searchDraftProvider"
+                      @change="(e) => searchDraftProvider = (e.target as HTMLSelectElement).value as SearchProviderId"
+                      class="gs-llm__input"
+                    >
+                      <option v-for="[id, preset] in searchProvidersAll" :key="id" :value="id">
+                        {{ preset.label }} — {{ preset.freeQuota }}
+                        <span v-if="!preset.requiresKey">（免费 · 无需 Key）</span>
+                      </option>
+                    </select>
+                  </div>
+                </div>
+
+                <!-- 当前选中 provider 的详细信息卡片 -->
+                <div
+                  v-if="SEARCH_PROVIDERS[searchDraftProvider]"
+                  class="gs-search__provider-card"
+                >
+                  <div class="gs-search__provider-head">
+                    <span class="gs-search__provider-name">
+                      {{ SEARCH_PROVIDERS[searchDraftProvider].label }}
+                    </span>
+                    <span class="gs-search__provider-quota">
+                      {{ SEARCH_PROVIDERS[searchDraftProvider].freeQuota }}
+                    </span>
+                  </div>
+                  <p class="gs-section__hint" style="margin-bottom: 8px;">
+                    {{ SEARCH_PROVIDERS[searchDraftProvider].description }}
+                  </p>
+                  <div class="gs-search__provider-tags">
+                    <span
+                      v-if="SEARCH_PROVIDERS[searchDraftProvider].supportsRawContent"
+                      class="gs-llm__cap-badge"
+                    >自动抓页</span>
+                    <span
+                      v-if="SEARCH_PROVIDERS[searchDraftProvider].supportsDirectAnswer"
+                      class="gs-llm__cap-badge"
+                    >AI 直接答</span>
+                    <span
+                      v-if="!SEARCH_PROVIDERS[searchDraftProvider].requiresKey"
+                      class="gs-llm__cap-badge"
+                    >零配置</span>
+                  </div>
+                  <a
+                    v-if="SEARCH_PROVIDERS[searchDraftProvider].docsUrl"
+                    :href="SEARCH_PROVIDERS[searchDraftProvider].docsUrl"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="gs-search__docs-link"
+                  >查看官方文档 →</a>
+                </div>
+              </section>
+
+              <!-- 需要 Key 的 Provider 列表 -->
+              <section class="gs-section">
+                <h4 class="gs-section__title">API Key 管理</h4>
+                <p class="gs-section__hint">
+                  下方所有需要 Key 的 provider 都可以在这里填入。选中的 provider 如果在下方填了 Key 会自动生效。
+                  免费 provider（Wikipedia、DuckDuckGo HTML）不在下方列出。
+                </p>
+
+                <div class="gs-llm__key-list">
+                  <div
+                    v-for="[id, preset] in searchProvidersRequireKey"
+                    :key="id"
+                    class="gs-llm__key-row"
+                  >
+                    <div class="gs-llm__key-header">
+                      <span class="gs-llm__key-label">
+                        {{ preset.label }}
+                        <span v-if="id === searchDraftProvider" class="gs-search__active-marker">（当前选中）</span>
+                      </span>
+                      <span class="gs-llm__key-capabilities">
+                        <span class="gs-search__quota-tag">{{ preset.freeQuota }}</span>
+                      </span>
+                    </div>
+                    <div class="gs-llm__key-input-row">
+                      <div class="gs-llm__input-wrap">
+                        <input
+                          v-model="searchDraftKeys[id]"
+                          class="gs-llm__input"
+                          :type="searchKeyVisible[id] ? 'text' : 'password'"
+                          :placeholder="`${preset.label} API Key`"
+                          autocomplete="off"
+                          spellcheck="false"
+                        />
+                        <button
+                          class="gs-llm__eye-btn"
+                          type="button"
+                          :title="searchKeyVisible[id] ? '隐藏' : '显示'"
+                          @click.stop="toggleSearchKeyVisible(id)"
+                        >
+                          <svg v-if="searchKeyVisible[id]" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                            <circle cx="12" cy="12" r="3" />
+                          </svg>
+                          <svg v-else viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" />
+                            <line x1="1" y1="1" x2="23" y2="23" />
+                          </svg>
+                        </button>
+                      </div>
+                      <button
+                        class="gs-btn gs-btn--ghost gs-btn--clear-sm"
+                        type="button"
+                        :disabled="!searchDraftKeys[id]"
+                        @click="clearSearchKey(id as SearchProviderId)"
+                      >清空</button>
+                    </div>
+                  </div>
+                </div>
+              </section>
+
+              <!-- 免费 provider 列表（只读展示） -->
+              <section class="gs-section">
+                <h4 class="gs-section__title">免费方案（零配置）</h4>
+                <p class="gs-section__hint">
+                  以下 provider 完全免费，不需要填 Key，选中即可用。但各有局限，见下方说明。
+                </p>
+
+                <div class="gs-llm__key-list">
+                  <div
+                    v-for="[id, preset] in searchProvidersAll.filter(([, p]) => !p.requiresKey)"
+                    :key="id"
+                    class="gs-llm__key-row"
+                    style="opacity: 0.85;"
+                  >
+                    <div class="gs-llm__key-header">
+                      <span class="gs-llm__key-label">
+                        {{ preset.label }}
+                        <span v-if="id === searchDraftProvider" class="gs-search__active-marker">（当前选中）</span>
+                      </span>
+                      <span class="gs-llm__key-capabilities">
+                        <span class="gs-llm__cap-badge gs-llm__cap-badge--ok">零配置</span>
+                      </span>
+                    </div>
+                    <div class="gs-section__hint" style="font-size: 11px;">
+                      {{ preset.description }}
+                      <template v-if="preset.docsUrl">
+                        · <a :href="preset.docsUrl" target="_blank" rel="noopener noreferrer">文档</a>
+                      </template>
+                    </div>
+                  </div>
+                </div>
+              </section>
+            </template>
+
             <!-- ========== 节点调色板 ========== -->
             <template v-if="activeSection === 'nodes'">
               <section class="gs-section">
@@ -2365,6 +2575,60 @@ async function onDeleteCanvas(id: string, name: string): Promise<void> {
 </template>
 
 <style scoped lang="less">
+/* 联网搜索 Provider 卡片 */
+.gs-search__provider-card {
+  padding: 14px 16px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+}
+.gs-search__provider-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 6px;
+}
+.gs-search__provider-name {
+  font-weight: 600;
+  font-size: 14px;
+  color: #1e293b;
+}
+.gs-search__provider-quota {
+  font-size: 11px;
+  color: #64748b;
+  background: #e0f2fe;
+  padding: 2px 8px;
+  border-radius: 10px;
+}
+.gs-search__provider-tags {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+.gs-search__docs-link {
+  font-size: 12px;
+  color: #2563eb;
+  text-decoration: none;
+  &:hover { text-decoration: underline; }
+}
+.gs-search__active-marker {
+  font-size: 11px;
+  color: #2563eb;
+  font-weight: 400;
+  margin-left: 4px;
+}
+.gs-search__quota-tag {
+  font-size: 11px;
+  color: #64748b;
+}
+/* cap-badge--ok 变体（表示"零配置"这类正向 tag） */
+.gs-llm__cap-badge--ok {
+  background: #dcfce7;
+  color: #166534;
+  border-color: #86efac;
+}
+
 /* 本地AI模型 — 子 tab 切换（LLM / 文生图） */
 .gs-localai__tabs {
   display: flex;

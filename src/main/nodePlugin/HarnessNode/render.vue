@@ -603,6 +603,7 @@ function onToolDropCancel() {
   flex-direction: column;
   gap: 6px;
   padding: 6px 8px;
+  padding-top: 0;
 }
 
 // ── 卡槽 ──

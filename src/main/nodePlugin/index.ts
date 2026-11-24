@@ -67,6 +67,7 @@ import { manifest as feishuSendManifest } from './FeishuSendNode'
 import { manifest as harnessManifest } from './HarnessNode'
 import { manifest as proxyManifest } from './ProxyNode'
 import { manifest as loopManifest } from './LoopNode'
+import { manifest as searchManifest } from './SearchNode'
 
 /**
  * 插件注册表：所有节点插件的 manifest 汇总。
@@ -136,7 +137,8 @@ const functionalManifests: NodePluginManifest[] = [
   feishuSendManifest,
   manualTriggerManifest,
   proxyManifest,
-  loopManifest
+  loopManifest,
+  searchManifest
 ]
 
 const fileManifests: NodePluginManifest[] = [

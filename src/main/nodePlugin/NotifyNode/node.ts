@@ -1,16 +1,31 @@
+import { BoolCollectionValue } from '../../engine/data/BoolCollectionValue'
 import { BoolValue } from '../../engine/data/BoolValue'
 import { FileValue } from '../../engine/data/FileValue'
+import { HtmlFileCollectionValue } from '../../engine/data/HtmlFileCollectionValue'
+import { HtmlFileValue } from '../../engine/data/HtmlFileValue'
+import { ImgFileCollectionValue } from '../../engine/data/ImgFileCollectionValue'
 import { ImgFileValue } from '../../engine/data/ImgFileValue'
+import { JsonCollectionValue } from '../../engine/data/JsonCollectionValue'
+import { JsonFileCollectionValue } from '../../engine/data/JsonFileCollectionValue'
+import { JsonFileValue } from '../../engine/data/JsonFileValue'
 import { JsonValue } from '../../engine/data/JsonValue'
+import { MixFileCollectionValue } from '../../engine/data/mixFileCollectionValue'
+import { MultiModalValue } from '../../engine/data/MultiModalValue'
+import { NumberCollectionValue } from '../../engine/data/NumberCollectionValue'
 import { NumberValue } from '../../engine/data/NumberValue'
+import { PdfFileCollectionValue } from '../../engine/data/PdfFileCollectionValue'
+import { PdfFileValue } from '../../engine/data/PdfFileValue'
+import { StringCollectionValue } from '../../engine/data/StringCollectionValue'
 import { StringValue } from '../../engine/data/StringValue'
+import { TxtFileCollectionValue } from '../../engine/data/TxtFileCollectionValue'
 import { TxtFileValue } from '../../engine/data/TxtFileValue'
+import { VideoFileCollectionValue } from '../../engine/data/VideoFileCollectionValue'
+import { VideoFileValue } from '../../engine/data/VideoFileValue'
+import { AudioFileCollectionValue } from '../../engine/data/AudioFileCollectionValue'
+import { AudioFileValue } from '../../engine/data/AudioFileValue'
 import { InputPort } from '../../engine/port/InputPort'
 import { Node } from '../../engine/node/Node'
 import { inLabel } from './i18n'
-import { VideoFileValue } from '../../engine/data/VideoFileValue'
-import { AudioFileCollectionValue } from '../../engine/data/AudioFileCollectionValue'
-import { ImgFileCollectionValue } from '../../engine/data/ImgFileCollectionValue'
 
 /**
  * 通知节点（Notify）：终端节点，收到任意值时发起系统级通知；
@@ -32,7 +47,15 @@ export class NotifyNode extends Node {
 
   /** 所有内置 Value 子类 */
   private static readonly ALL_VALUE_CLASSES = [
-    StringValue, NumberValue, BoolValue, JsonValue, FileValue, ImgFileValue, TxtFileValue, VideoFileValue, AudioFileCollectionValue, ImgFileCollectionValue
+    // 标量
+    StringValue, NumberValue, BoolValue, JsonValue, MultiModalValue,
+    // 文件
+    FileValue, ImgFileValue, TxtFileValue, VideoFileValue, AudioFileValue, HtmlFileValue, JsonFileValue, PdfFileValue,
+    // 标量集合
+    StringCollectionValue, NumberCollectionValue, BoolCollectionValue, JsonCollectionValue,
+    // 文件集合
+    AudioFileCollectionValue, ImgFileCollectionValue, TxtFileCollectionValue, VideoFileCollectionValue,
+    HtmlFileCollectionValue, JsonFileCollectionValue, PdfFileCollectionValue, MixFileCollectionValue
   ]
 
   /** 输入端口 */

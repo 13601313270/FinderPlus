@@ -1,20 +1,23 @@
 import { JsonValue } from '../../engine/data/JsonValue'
 import { StringValue } from '../../engine/data/StringValue'
+import { JsonCollectionValue } from '../../engine/data/JsonCollectionValue'
+import { StringCollectionValue } from '../../engine/data/StringCollectionValue'
 import { InputPort } from '../../engine/port/InputPort'
 import { OutputPort } from '../../engine/port/OutputPort'
 import { Node } from '../../engine/node/Node'
 
 /**
- * JSON 解析展示节点：接受字符串（JSON 文本）或结构化 JSON（JsonValue），
- * 解析后以折叠树形式可视化，同时透传 JsonValue 到输出端口供下游继续处理。
+ * JSON 解析展示节点：接受 JSON 文本（StringValue）、结构化 JSON（JsonValue），
+ * 以及 JSON/字符串集合（JsonCollectionValue / StringCollectionValue），
+ * 解析后以折叠树形式可视化，同时把解析结果打包成 JsonValue 透传到输出端口。
  */
 export class JsonDisplayNode extends Node {
   static readonly TYPE = 'json-display'
   readonly type = JsonDisplayNode.TYPE
 
-  /** 输入端口：接受 JSON 文本（StringValue）或结构化 JSON（JsonValue） */
+  /** 输入端口：接受 JSON 文本（StringValue）、结构化 JSON（JsonValue），以及 JSON/字符串集合 */
   readonly jsonInput = new InputPort('json', {
-    accepts: [StringValue, JsonValue],
+    accepts: [StringValue, JsonValue, JsonCollectionValue, StringCollectionValue],
     label: {
       zh: 'JSON',
       en: 'JSON',
@@ -113,6 +116,30 @@ export class JsonDisplayNode extends Node {
           this.error = e instanceof Error ? e.message : String(e)
           this.jsonOutput.clear()
         }
+      }
+    } else if (first instanceof JsonCollectionValue && !first.isNull) {
+      // 集合：把每个 JsonValue 解包成原始值，拼成数组展示 + 透传
+      const arr = first.items!.map(item => item.value)
+      this.parsed = arr
+      this.error = null
+      this.jsonOutput.commit(new JsonValue(arr))
+    } else if (first instanceof StringCollectionValue && !first.isNull) {
+      // 字符串集合：逐条按 JSON 文本解析；任一条失败则整体报错并标注下标
+      try {
+        const arr = first.items!.map((item, i) => {
+          try {
+            return JSON.parse(item.value ?? '')
+          } catch (e) {
+            throw new Error(`#${i}: ${e instanceof Error ? e.message : String(e)}`)
+          }
+        })
+        this.parsed = arr
+        this.error = null
+        this.jsonOutput.commit(new JsonValue(arr))
+      } catch (e) {
+        this.parsed = undefined
+        this.error = e instanceof Error ? e.message : String(e)
+        this.jsonOutput.clear()
       }
     } else {
       this.parsed = undefined

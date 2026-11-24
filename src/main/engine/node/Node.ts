@@ -162,8 +162,11 @@ export abstract class Node {
     // bindEdge 只是新连线建立，源头节点可能不补送值（如 TextInputNode 的 auto-send: false）。
     // 此时输入端口只是多了一个 undefined 占位，没有实际值变化——跳过脏标记，等真正 receive 再说。
     if (source !== 'bindEdge') {
-      ports.forEach(p => this.dirtyInputs.add(p.id))
-      if (this.nodeState !== 'dirty') {
+      // 回调端口（callbackPorts）是 call/callback 运行中的临时通道，与 MethodPort 一样
+      // 不参与 dirty/stable 追踪——否则循环节点每收到一轮回调就被打成 dirty，丢失 running 态。
+      const regularPorts = ports.filter(p => !this.callbacks.includes(p))
+      regularPorts.forEach(p => this.dirtyInputs.add(p.id))
+      if (regularPorts.length > 0 && this.nodeState !== 'dirty') {
         // error 态收到新输入 → 真的"输入变了"，从 error 进 dirty
         this.nodeState = 'dirty'
         this.notifyChanged()

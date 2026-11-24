@@ -33,6 +33,7 @@ const headers = ref<HeaderEntry[]>([])
 const resolvedHeaders = ref<HeaderEntry[]>([])
 const bodyText = ref('')
 const timeout = ref(15000)
+const retryCount = ref(0)
 const inputCount = ref(1)
 const outputMode = ref<'text' | 'json' | 'image' | 'audio'>('text')
 const contentType = ref('application/json')
@@ -157,6 +158,7 @@ function sync(node: HttpRequestNode): void {
     contentTypeCustom.value = ''
   }
   timeout.value = node.displayTimeout
+  retryCount.value = node.displayRetryCount
   inputCount.value = node.inputCount
   outputMode.value = node.displayOutputMode
   status.value = node.displayStatus
@@ -219,6 +221,10 @@ function onTimeoutInput(e: Event): void {
   const v = Number((e.target as HTMLInputElement).value)
   if (Number.isFinite(v)) httpNode.value?.setTimeoutMs(v)
 }
+function onRetryCountInput(e: Event): void {
+  const v = Number((e.target as HTMLInputElement).value)
+  if (Number.isFinite(v)) httpNode.value?.setRetryCount(v)
+}
 function onOutputModeChange(e: Event): void {
   httpNode.value?.setOutputMode((e.target as HTMLSelectElement).value as 'text' | 'json' | 'image' | 'audio')
 }
@@ -230,7 +236,7 @@ function onSend(): void { httpNode.value?.run() }
 <template>
   <div class="detail-panel">
 
-    <!-- 方法 + 输出类型 + 超时（一行） -->
+    <!-- 方法 + 输出类型（一行） -->
     <div class="detail-panel__row">
       <div class="detail-panel__section detail-panel__section--flex">
         <label class="detail-panel__label">{{ t('labelMethod') }}</label>
@@ -256,7 +262,10 @@ function onSend(): void { httpNode.value?.run() }
           <option value="audio">{{ t('outputModeAudio') }}</option>
         </select>
       </div>
+    </div>
 
+    <!-- 超时 + 重试次数（一行） -->
+    <div class="detail-panel__row">
       <div class="detail-panel__section detail-panel__section--flex">
         <label class="detail-panel__label">{{ t('timeoutLabel') }}</label>
         <input
@@ -265,6 +274,17 @@ function onSend(): void { httpNode.value?.run() }
           min="1000" max="600000" step="1000"
           :value="timeout"
           @input="onTimeoutInput"
+        />
+      </div>
+
+      <div class="detail-panel__section detail-panel__section--flex">
+        <label class="detail-panel__label">{{ t('retryCountLabel') }}</label>
+        <input
+          class="detail-panel__timeout"
+          type="number"
+          min="0" max="10" step="1"
+          :value="retryCount"
+          @input="onRetryCountInput"
         />
       </div>
     </div>

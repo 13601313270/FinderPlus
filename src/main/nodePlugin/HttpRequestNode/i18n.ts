@@ -346,6 +346,10 @@ export const messages = {
     tr: "Zaman aşımı (ms)",
     it: "Timeout (ms)",
   },
+  retryCountLabel: {
+    zh: '重试次数',
+    en: 'Retries',
+  },
   portsCount: {
     zh: '输入端口：{n} 个（$1…$N 引用到 URL 模板）',
     en: 'Input ports: {n} (reference as $1…$N in the URL template)',

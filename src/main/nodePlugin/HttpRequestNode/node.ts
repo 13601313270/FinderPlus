@@ -27,6 +27,12 @@ const ALL_METHODS: readonly HttpMethod[] = ['GET', 'POST', 'PUT', 'DELETE', 'PAT
 /** 默认超时：毫秒 */
 const DEFAULT_TIMEOUT = 15_000
 
+/** 重试间隔：毫秒 */
+const RETRY_DELAY_MS = 3_000
+
+/** 重试次数上限（防止误填过大导致节点长时间卡在重试里） */
+const MAX_RETRY_COUNT = 10
+
 /**
  * HTTP 请求节点：把一条常发的 HTTP / HTTPS 请求**保存**在节点里，点「发送」即可执行。
  *
@@ -109,6 +115,9 @@ export class HttpRequestNode extends Node {
 
   /** 超时毫秒 */
   private timeoutMs = DEFAULT_TIMEOUT
+
+  /** 重试次数：收到非 200 时每隔 3 秒重试，最多重试 N 次（0 = 不重试） */
+  private retryCount = 0
 
   /** 输出模式：text（默认，StringValue）/ image（ImgFileValue） */
   private outputMode: HttpOutputMode = 'text'
@@ -207,6 +216,11 @@ export class HttpRequestNode extends Node {
   /** 超时毫秒 */
   get displayTimeout(): number {
     return this.timeoutMs
+  }
+
+  /** 重试次数 */
+  get displayRetryCount(): number {
+    return this.retryCount
   }
 
   /** 当前输出模式：text 或 image */
@@ -575,6 +589,14 @@ export class HttpRequestNode extends Node {
     this.notifyChanged()
   }
 
+  /** 设置重试次数；夹到 [0, MAX_RETRY_COUNT] */
+  setRetryCount(n: number): void {
+    const clamped = Math.max(0, Math.min(MAX_RETRY_COUNT, Math.round(n)))
+    if (clamped === this.retryCount) return
+    this.retryCount = clamped
+    this.notifyChanged()
+  }
+
   /** 追加一个模板输入端口，编号接在当前末尾之后（id: pN） */
   addInputPort(): void {
     this.portSeq += 1
@@ -791,7 +813,7 @@ export class HttpRequestNode extends Node {
     }
     const finalHasHeaders = Object.keys(parsedHeaders).length > 0
 
-    let result:
+    type RequestResult =
       | {
         ok: true
         status: number
@@ -803,18 +825,31 @@ export class HttpRequestNode extends Node {
         ext?: string
       }
       | { ok: false; error: string }
-    try {
-      // @ts-ignore — tsconfig.node.json 编译本文件时不把 preload 的 Window 扩展带进来，
-      // 但运行时本文件只在 renderer 里执行，window.httpApi 一定存在
-      result = await window.httpApi.request({
-        url,
-        method: this.method,
-        headers: finalHasHeaders ? parsedHeaders : undefined,
-        body,
-        timeout: this.timeoutMs
-      })
-    } catch (err) {
-      result = { ok: false, error: err instanceof Error ? err.message : String(err) }
+
+    // 执行单次请求；网络异常转成 { ok: false, error }，非 200 也原样返回（不在这里抛错）
+    const requestOnce = async (): Promise<RequestResult> => {
+      try {
+        // @ts-ignore — tsconfig.node.json 编译本文件时不把 preload 的 Window 扩展带进来，
+        // 但运行时本文件只在 renderer 里执行，window.httpApi 一定存在
+        return await window.httpApi.request({
+          url,
+          method: this.method,
+          headers: finalHasHeaders ? parsedHeaders : undefined,
+          body,
+          timeout: this.timeoutMs
+        })
+      } catch (err) {
+        return { ok: false, error: err instanceof Error ? err.message : String(err) }
+      }
+    }
+
+    // 首次请求 + 按 retryCount 重试：收到非 200 时每隔 3 秒再试一次，直到成功或次数用尽
+    let result = await requestOnce()
+    let attemptsLeft = this.retryCount
+    while (result.ok && result.status !== 200 && attemptsLeft > 0) {
+      await new Promise<void>((resolve) => setTimeout(resolve, RETRY_DELAY_MS))
+      result = await requestOnce()
+      attemptsLeft -= 1
     }
 
     if (result.ok) {
@@ -884,6 +919,7 @@ export class HttpRequestNode extends Node {
       bodyText: this.bodyText,
       contentType: this.contentType,
       timeoutMs: this.timeoutMs,
+      retryCount: this.retryCount,
       collapsed: this.collapsed,
       outputMode: this.outputMode,
       // 模板端口数量
@@ -946,6 +982,9 @@ export class HttpRequestNode extends Node {
     }
     if (typeof state.timeoutMs === 'number') {
       this.timeoutMs = Math.max(1000, Math.min(600_000, Math.round(state.timeoutMs)))
+    }
+    if (typeof state.retryCount === 'number') {
+      this.retryCount = Math.max(0, Math.min(MAX_RETRY_COUNT, Math.round(state.retryCount)))
     }
     // 端口重建：先清干净所有端口，再按存的数量重建文件端口 + 模板端口
     // 新格式存 templateInputCount / fileInputCount / filePortFields；

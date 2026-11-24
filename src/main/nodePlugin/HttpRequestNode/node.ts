@@ -852,6 +852,11 @@ export class HttpRequestNode extends Node {
       attemptsLeft -= 1
     }
 
+    // 重试完仍有问题（网络异常，或非 200 且重试次数已用尽）→ 发系统通知提醒用户
+    if (!result.ok || result.status !== 200) {
+      this.notifyRequestFailed(url, result.ok ? `${result.status} ${result.statusText}` : result.error)
+    }
+
     if (result.ok) {
       this.status = 'done'
       this.lastStatus = result.status
@@ -906,6 +911,20 @@ export class HttpRequestNode extends Node {
       this.failRun()
     }
     this.notifyChanged()
+  }
+
+  /** 重试结束后仍失败（网络异常或仍非 200）时，发一条系统通知提醒用户 */
+  private notifyRequestFailed(url: string, detail: string): void {
+    const w = window as unknown as {
+      notificationApi?: { show: (t: string, b?: string, m?: Record<string, unknown>) => Promise<unknown> }
+      getCurrentCanvasId?: () => string
+    }
+    if (!w.notificationApi) return
+    const canvasId = w.getCurrentCanvasId?.()
+    w.notificationApi.show('HTTP 请求失败', `${this.method} ${url} → ${detail}`, {
+      ...(canvasId ? { canvasId } : {}),
+      nodeId: this.id
+    }).catch(() => { /* noop */ })
   }
 
   // —— 持久化 ——

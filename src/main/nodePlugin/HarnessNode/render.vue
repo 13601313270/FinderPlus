@@ -152,6 +152,10 @@ function onManualTrigger() {
   harnessNode.value?.manualTrigger()
 }
 
+function onClearHistory() {
+  harnessNode.value?.clearHistory()
+}
+
 /**
  * 子节点卡片被拖走：pointerdown 时先从 HarnessNode 释放（containerNode 清除 →
  * App.vue filter 放行 → 子节点在画布上可见），然后手动启动 pointer 链路。
@@ -444,6 +448,12 @@ function onToolDropCancel() {
 
     <!-- ── 底部操作栏 ── -->
     <div class="footer">
+      <button
+        class="btn btn--ghost"
+        type="button"
+        :disabled="chatHistory.length === 0"
+        @click="onClearHistory"
+      >{{ t('clearHistory') }}</button>
       <button
         v-if="status === 'loading'"
         class="btn btn--danger"
@@ -804,7 +814,7 @@ function onToolDropCancel() {
 }
 
 // ── Footer ──
-.footer { display: flex; justify-content: flex-end; }
+.footer { display: flex; justify-content: space-between; gap: 8px; }
 
 // ── 历史消息列表（仅展示，开关在 DetailPanel） ──
 .chat-history {
@@ -890,6 +900,13 @@ function onToolDropCancel() {
   &--danger {
     background: #ef4444;
     &:hover { background: #dc2626; }
+  }
+  &--ghost {
+    background: #fff;
+    color: #475569;
+    border: 1px solid #cbd5e1;
+    &:hover:not(:disabled) { background: #f1f5f9; color: #334155; border-color: #94a3b8; }
+    &:disabled { cursor: not-allowed; color: #cbd5e1; border-color: #e2e8f0; }
   }
 }
 </style>

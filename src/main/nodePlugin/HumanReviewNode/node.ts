@@ -58,7 +58,8 @@ export class HumanReviewNode extends Node {
       vi: 'Đầu vào',
       tr: 'Giriş',
       it: 'Input'
-    }
+    },
+    isHiddenLabel: true,
   })
 
   /** 输出端口引用；没有上游时为 undefined */

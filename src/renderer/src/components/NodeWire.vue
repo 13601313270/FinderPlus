@@ -175,6 +175,7 @@ function onContextMenu(e: MouseEvent): void {
     // 锚在 shell 左边缘的外侧：ports-col 的右边 = shell 的左边
     right: 100%;
     left: auto;
+    align-items: end;
   }
 
   &--right {
@@ -204,7 +205,7 @@ function onContextMenu(e: MouseEvent): void {
 .node-loading {
   position: absolute;
   inset: 0;
-  background: rgba(255, 255, 255, 0.55);
+  background: rgba(123, 158, 227, 0.715);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -214,7 +215,7 @@ function onContextMenu(e: MouseEvent): void {
     width: 22px;
     height: 22px;
     border: 2.5px solid rgba(59, 124, 255, 0.2);
-    border-top-color: @color-primary;
+    border-top-color: transparent;
     border-radius: 50%;
     animation: node-spin 0.8s linear infinite;
   }

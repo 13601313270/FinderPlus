@@ -34,6 +34,8 @@ const stageSize = ref<{ w: number; h: number }>({ w: 0, h: 0 })
 const previewUrl = ref('')
 // 卡片内预览开关状态（由 node.previewEnabledStatus 同步）
 const cardPreviewEnabled = ref(false)
+// 启动时输出开关状态（由 node.commitOnStartupEnabled 同步）
+const commitOnStartup = ref(true)
 let offChanged: (() => void) | undefined
 let resizeObserver: ResizeObserver | null = null
 
@@ -74,12 +76,19 @@ function syncFromNode(n: HtmlFileNode): void {
   htmlContent.value = n.content
   filePath.value = n.fileName
   cardPreviewEnabled.value = n.previewEnabledStatus
+  commitOnStartup.value = n.commitOnStartupEnabled
 }
 
 /** 切换卡片内 HTML 预览开关 */
 function onToggleCardPreview(e: Event): void {
   const v = (e.target as HTMLInputElement).checked
   node.value?.setPreviewEnabled(v)
+}
+
+/** 切换「启动时输出」开关 */
+function onToggleCommitOnStartup(e: Event): void {
+  const v = (e.target as HTMLInputElement).checked
+  node.value?.setCommitOnStartup(v)
 }
 
 /**
@@ -181,6 +190,13 @@ const frameSizeStyle = computed(() => {
         <input type="checkbox" :checked="cardPreviewEnabled" @change="onToggleCardPreview" />
         <span class="html-preview__switch-track"><span class="html-preview__switch-thumb" /></span>
         <span class="html-preview__switch-label">{{ t('previewToggleLabel') }}</span>
+      </label>
+
+      <!-- 启动时输出开关 -->
+      <label class="html-preview__switch" :title="t('commitOnStartupToggleLabel')">
+        <input type="checkbox" :checked="commitOnStartup" @change="onToggleCommitOnStartup" />
+        <span class="html-preview__switch-track"><span class="html-preview__switch-thumb" /></span>
+        <span class="html-preview__switch-label">{{ t('commitOnStartupToggleLabel') }}</span>
       </label>
 
       <button

@@ -240,7 +240,7 @@ function onResizeEnd(): void {
           aria-hidden="true" />
         <span v-else class="node-minimized-icon__fallback">{{ node.type.slice(0, 2).toUpperCase() }}</span>
       </div>
-      <div v-if="nodeState === 'running'" class="node-loading" aria-hidden="true">
+      <div v-if="nodeState === 'running'" class="node-loading mini" aria-hidden="true">
         <div class="node-loading__spinner" />
         <span class="node-loading__elapsed">{{ formatElapsed(runElapsed) }}</span>
       </div>
@@ -409,26 +409,25 @@ function onResizeEnd(): void {
 .node-loading {
   position: absolute;
   inset: 0;
-  background: rgba(255, 255, 255, 0.7);
+  background: rgba(123, 158, 227, 0.715);
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  border-radius: 8px;
+  gap: 4px;
   z-index: 10; // 盖在 render.vue 之上
   pointer-events: none; // 不拦截交互：节点自己会按 status 禁用/启用按钮
   display: flex;
   flex-direction: column;
-  left: 2px;
-  right: 2px;
-  top: 2px;
-  bottom: 2px;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 0;
 
   &__spinner {
-    width: 32px;
-    height: 32px;
-    border: 2.5px solid rgba(59, 124, 255, 0.2);
-    border-top-color: @color-primary;
+    width: 44px;
+    height: 44px;
+    border: 2.5px solid rgba(0, 85, 255, 0.715);
+    border-top-color: transparent;
     border-radius: 50%;
     animation: node-spin 0.8s linear infinite;
     flex-shrink: 0;
@@ -437,9 +436,14 @@ function onResizeEnd(): void {
   &__elapsed {
     font-size: 12px;
     font-weight: 500;
-    color: @color-text-weak;
+    color: white;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
+  }
+
+  &.mini {
+    background: rgba(69, 131, 255, 0.894);
+    border-radius: 8px;
   }
 }
 

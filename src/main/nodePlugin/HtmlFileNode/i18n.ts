@@ -125,6 +125,23 @@ export const messages = {
     tr: 'Kart içinde önizleme',
     it: 'Anteprima nella card'
   },
+  commitOnStartupToggleLabel: {
+    zh: '启动时输出',
+    en: 'Emit on startup',
+    ja: '起動時に出力',
+    ko: '시작 시 출력',
+    es: 'Emitir al iniciar',
+    ar: 'إخراج عند بدء التشغيل',
+    fr: 'Émettre au démarrage',
+    pt: 'Emitir ao iniciar',
+    ru: 'Выводить при запуске',
+    hi: 'स्टार्टअप पर आउटपुट',
+    id: 'Keluarkan saat mulai',
+    de: 'Beim Start ausgeben',
+    vi: 'Xuất khi khởi động',
+    tr: 'Başlangıçta çıktı ver',
+    it: 'Emetti all’avvio'
+  },
   helpDialogTitle: {
     zh: 'HTML文件节点使用说明',
     en: 'HTML file node help',

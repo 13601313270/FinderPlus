@@ -70,6 +70,9 @@ export class HtmlFileNode extends FileNode {
   /** 节点卡片内是否直接预览 HTML：默认 false（图标模式，兼容旧数据） */
   private previewEnabled = false
 
+  /** 启动画布时是否向输出端口 commit 一次内容：默认 true（维持既有行为），关闭后启动不 commit */
+  private commitOnStartup = true
+
   constructor(id: string) {
     super(id, HtmlFileValue)
     this.addOutput(this.contentOutput)
@@ -122,21 +125,20 @@ export class HtmlFileNode extends FileNode {
   }
 
   /** 画布启动就绪时：先注册基类的文件变化监听，再做启动补读 */
-  override async onReady(): Promise<void> {
-    // 基类注册文件系统变化监听（外部编辑器改文件 → 自动调 reloadFileContent）
-    super.onReady()
-    // 补读：有 fileName 但 content 没从 DB 恢复回来时，从磁盘读一次
-    if (this.fileName && !this.contentValue) {
-      try {
-        // @ts-ignore — 只在 renderer 里执行，window.fileApi 一定存在
-        const text = await window.fileApi.readText(this.fileName)
-        this.setContent(text)
-      } catch (err) {
-        // 文件可能已被用户删了，静默忽略——节点本身正常展示
-        console.warn('[HtmlFileNode] 启动时读文件失败：', this.fileName, err)
-      }
-    }
-  }
+  // override async onReady(): Promise<void> {
+  //   // 基类注册文件系统变化监听（外部编辑器改文件 → 自动调 reloadFileContent）
+  //   super.onReady()
+  //   // 补读：有 fileName 但 content 没从 DB 恢复回来时，从磁盘读一次
+  //   if (this.fileName && !this.contentValue) {
+  //     try {
+  //       // const text = await window.fileApi.readText(this.fileName)
+  //       // this.setContent(text)
+  //     } catch (err) {
+  //       // 文件可能已被用户删了，静默忽略——节点本身正常展示
+  //       console.warn('[HtmlFileNode] 启动时读文件失败：', this.fileName, err)
+  //     }
+  //   }
+  // }
 
   /** 文件被输入端口替换后：重读新文件内容并 commit 端口 */
   override async reloadFileContent(): Promise<void> {
@@ -160,6 +162,11 @@ export class HtmlFileNode extends FileNode {
     return this.previewEnabled
   }
 
+  /** 是否在启动画布时 commit 输出端口 */
+  get commitOnStartupEnabled(): boolean {
+    return this.commitOnStartup
+  }
+
   /**
    * 切换节点卡片内 HTML 预览开关。
    * 开 → 放大 box 到预览尺寸（280×220）
@@ -173,6 +180,15 @@ export class HtmlFileNode extends FileNode {
     } else {
       this.setBox(180, 122)
     }
+    this.notifyChanged()
+  }
+
+  /**
+   * 切换「启动画布时 commit 输出端口」开关。
+   */
+  setCommitOnStartup(enabled: boolean): void {
+    if (enabled === this.commitOnStartup) return
+    this.commitOnStartup = enabled
     this.notifyChanged()
   }
 
@@ -200,21 +216,30 @@ export class HtmlFileNode extends FileNode {
       ...super.getSaveDataByState(),
       content: this.contentValue,
       previewEnabled: this.previewEnabled,
+      commitOnStartup: this.commitOnStartup,
       box: [...this.box]
     }
   }
 
   initStateBySaveData(state: Record<string, unknown>): void {
     super.initStateBySaveData(state)
+    // 恢复「启动时 commit」开关；老版本没有该字段，默认 true（向后兼容，维持既有行为）
+    const commitOnStartup = state.commitOnStartup as unknown
+    if (typeof commitOnStartup === 'boolean') {
+      this.commitOnStartup = commitOnStartup
+    }
     const text = typeof state.content === 'string' ? state.content : ''
     if (text) {
+      // 内容始终恢复进内存（getter / 卡片预览都靠它）；是否向输出端口 commit 由开关决定
       this.contentValue = text
-      this.contentOutput.commit(new StringValue(text))
-      // 持久化恢复时 fileName 已由 super.initStateBySaveData 恢复，构造 HtmlFileValue commit
-      if (this.fileName) {
-        const file = new File([text], this.fileName, { type: 'text/html;charset=utf-8' })
-        const hash = djb2(text)
-        this.fileOutput.commit(new this.fileValueClass(file, hash))
+      if (this.commitOnStartup) {
+        this.contentOutput.commit(new StringValue(text))
+        // 持久化恢复时 fileName 已由 super.initStateBySaveData 恢复，构造 HtmlFileValue commit
+        if (this.fileName) {
+          const file = new File([text], this.fileName, { type: 'text/html;charset=utf-8' })
+          const hash = djb2(text)
+          this.fileOutput.commit(new this.fileValueClass(file, hash))
+        }
       }
     }
     // 恢复预览开关；老版本没有 previewEnabled 字段，默认 false（向后兼容）

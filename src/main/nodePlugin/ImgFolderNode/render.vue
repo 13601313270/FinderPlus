@@ -92,9 +92,6 @@ async function ensureThumb(child: ImgFileNode): Promise<void> {
     thumbUrlByNode.set(child.id, url)
     thumbSourceByNode.set(child.id, name)
     thumbs.value = { ...thumbs.value, [child.id]: url }
-    // 放在最后：setContent 会触发子节点 notifyChanged → 重入本函数，
-    // 此时上面的标记已就位，重入会直接跳过，不会重复读盘
-    child.setContent(b64) // 让子节点也产出一份 ImgFileValue（输出端口依赖它）
   } catch {
     // 文件可能已被用户删了，静默忽略
   }

@@ -8,7 +8,8 @@ import JsonTreeNode from '../JsonTreeNode.vue'
 
 const props = defineProps<{
   value: { value?: unknown; displayLabel: string }
-  context?: 'tooltip' | 'detail' | 'inline'
+  context?: 'tooltip' | 'detail' | 'inline',
+  defaultExpanded?: boolean
 }>()
 
 const showTree = computed(() => props.context === 'detail')
@@ -22,7 +23,7 @@ const showTree = computed(() => props.context === 'detail')
     <JsonTreeNode
       v-if="value.value !== undefined"
       :value="value.value"
-      :default-expanded="false"
+      :default-expanded="defaultExpanded ?? false"
     />
     <span v-else class="v-null">(null)</span>
   </div>

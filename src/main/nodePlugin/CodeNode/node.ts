@@ -192,6 +192,9 @@ export class CodeNode extends Node {
   private errorText = ''
   private status: CodeStatus = 'idle'
 
+  /** 执行过程中用户代码 console.log 等产生的输出（派生，不持久化，每次 run 前清空） */
+  private logText = ''
+
   /** 自动执行开关（持久化）：打开后每次输入端口收到值都会自动跑一次 run() */
   private autoRunEnabled = false
 
@@ -248,6 +251,11 @@ export class CodeNode extends Node {
 
   get displayError(): string {
     return this.errorText
+  }
+
+  /** 渲染层读控制台输出（执行过程中 console.log 等产生的文本） */
+  get displayLog(): string {
+    return this.logText
   }
 
   get displayStatus(): CodeStatus {
@@ -531,6 +539,7 @@ export class CodeNode extends Node {
     this.status = 'running'
     this.errorText = ''
     this.resultText = ''
+    this.logText = ''
     // 执行期内所有 callOutputPort 触发的 commit 摘要暂存区
     this._runBuffer = []
     this.notifyChanged()
@@ -601,6 +610,12 @@ export class CodeNode extends Node {
           }
           // 不管 status 是什么，执行到这里 = run 结束 → completeRun
           this.completeRun()
+          this.notifyChanged()
+        },
+        (level: string, text: string) => {
+          // 用户代码里 console.log/info/warn/error/debug → 追加到控制台日志
+          const prefix = level === 'warn' ? '[warn] ' : level === 'error' ? '[error] ' : ''
+          this.logText += (this.logText ? '\n' : '') + prefix + text
           this.notifyChanged()
         }
       )

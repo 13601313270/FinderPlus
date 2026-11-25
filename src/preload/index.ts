@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import { electronAPI } from '@electron-toolkit/preload'
 import { join } from 'node:path'
+import { format } from 'node:util'
 
 // AsyncFunction 在 Electron preload 环境下没有挂成全局标识符，
 // 用 (async () => {}).constructor 间接拿到它（所有 async 函数共享同一个构造器）
@@ -165,7 +166,9 @@ const codeApi = {
     /** async 函数 reject 时回调（同步 throw 走返回值，不走这个） */
     onError?: (error: string) => void,
     /** async 函数 resolve 时回调——通知 renderer "函数体跑完了"，用于收口状态 */
-    onComplete?: () => void
+    onComplete?: () => void,
+    /** 用户代码里每次 console.log/info/warn/error/debug 触发时回调（level + 已格式化文本） */
+    onLog?: (level: string, text: string) => void
   ): { ok: true } | { ok: false; error: string } => {
     type SyncRunResult = { ok: true } | { ok: false; error: string }
 
@@ -182,12 +185,42 @@ const codeApi = {
       // 会先查项目 node_modules，再查用户 userData/code_modules/node_modules
       const req = require
 
+      // 注入自定义 console：把用户代码里的 console.log/info/warn/error/debug 转发给 onLog，
+      // 让 renderer 侧"控制台"面板实时显示执行过程中的输出。
+      // Object.create(console) 让未覆盖的方法（table/time/dir 等）仍走原生 console，不会因缺失而报错。
+      const injectedConsole = (() => {
+        const emit = (level: string) => (...msgs: unknown[]): void => {
+          try {
+            onLog?.(level, format(...msgs))
+          } catch {
+            // 格式化失败（如循环引用对象）时静默跳过，不影响用户代码执行
+          }
+        }
+        const c = Object.create(console) as Console
+        c.log = emit('log')
+        c.info = emit('info')
+        c.warn = emit('warn')
+        c.error = emit('error')
+        c.debug = emit('debug')
+        return c
+      })()
+
+      // 注入参数列表：末尾追加 callOutputPort / require / console。
+      // console 只在用户没有用 "console" 作输入端口变量名时才注入，
+      // 避免 "use strict" 下参数名重复导致 SyntaxError。
+      const extraNames: string[] = ['callOutputPort', 'require']
+      const extraValues: unknown[] = [callOutputPort, req]
+      if (!names.includes('console')) {
+        extraNames.push('console')
+        extraValues.push(injectedConsole)
+      }
+
       // 用 AsyncFunction 构造函数体，这样用户代码里可以直接写 await，
       // 而不需要自己用 async function 包裹——AsyncFunction 本身就是 async 的
       // 构造失败（语法错误包括 await 放非 async 上下文、async 写非 AsyncFunction 里都会被 catch）
       // eslint-disable-next-line no-new-func
-      const fn = new AsyncFunction(...names, 'callOutputPort', 'require', `"use strict";\n${body}`) as (...args: unknown[]) => unknown
-      const result = fn(...values, callOutputPort, req)
+      const fn = new AsyncFunction(...names, ...extraNames, `"use strict";\n${body}`) as (...args: unknown[]) => unknown
+      const result = fn(...values, ...extraValues)
 
       // 函数本身执行时抛同步错误 → 被下面外层 catch 捕获
       // 返回 Promise：fire-and-forget，但 reject 要通知 renderer；resolve 也要通知让 renderer 收口状态

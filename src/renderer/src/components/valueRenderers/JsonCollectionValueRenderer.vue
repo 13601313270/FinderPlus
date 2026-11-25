@@ -29,10 +29,10 @@ const hiddenCount = computed(() => Math.max(0, items.value.length - MAX.value))
     <div class="v-scalar-collection__items">
       <template v-for="(item, i) in visibleItems" :key="i">
         <span v-if="isCompact" class="v-scalar-collection__chip v-scalar-collection__chip--json">
-          <JsonValueRenderer :value="item" context="inline" />
+          <JsonValueRenderer :value="item" context="detail" :defaultExpanded="false" />
         </span>
         <div v-else class="v-scalar-collection__item">
-          <JsonValueRenderer :value="item" context="inline" />
+          <JsonValueRenderer :value="item" context="detail" :defaultExpanded="false" />
         </div>
       </template>
       <span v-if="hiddenCount > 0" class="v-scalar-collection__overflow">+{{ hiddenCount }}</span>

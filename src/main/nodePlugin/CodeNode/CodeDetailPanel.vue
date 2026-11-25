@@ -44,6 +44,7 @@ const codeNode = shallowRef<CodeNode | undefined>(undefined)
 const code = ref('')
 const resultText = ref('')
 const errorText = ref('')
+const logText = ref('')
 const status = ref<CodeStatus>('idle')
 const autoRun = ref(false)
 const inputs = ref<readonly CodeInputMeta[]>([])
@@ -80,6 +81,7 @@ function syncFromNode(node: CodeNode): void {
   code.value = node.displayCode
   resultText.value = node.displayResult
   errorText.value = node.displayError
+  logText.value = node.displayLog
   status.value = node.displayStatus
   autoRun.value = node.displayAutoRun
   inputs.value = [...node.displayInputs]
@@ -593,6 +595,15 @@ async function onGenerateCode(): Promise<void> {
     <div class="code-editor-wrapper" @wheel.passive="onEditorWheel">
       <Codemirror :model-value="code" :disabled="!codeNode" :extensions="cmExtensions"
         @update:model-value="onCodeUpdate" />
+    </div>
+
+    <!-- 控制台：显示执行过程中 console.log 等产生的输出 -->
+    <div class="code-console">
+      <div class="code-console__header">
+        <span class="code-console__title">{{ t('consoleTitle') }}</span>
+      </div>
+      <pre v-if="logText" class="code-console__output">{{ logText }}</pre>
+      <div v-else class="code-console__empty">{{ t('consoleEmpty') }}</div>
     </div>
 
     <!-- 底部操作栏：状态标签 + 自动执行 + 执行按钮 -->
@@ -1319,6 +1330,53 @@ async function onGenerateCode(): Promise<void> {
     :deep(.cm-editor.cm-disabled) {
       opacity: 0.5;
       cursor: not-allowed;
+    }
+  }
+
+  // —— 控制台输出 ——
+  .code-console {
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    border: 1px solid #e5e7eb;
+    border-radius: 6px;
+    background: #fff;
+    padding: 8px 10px;
+
+    &__header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    &__title {
+      font-size: 12px;
+      font-weight: 500;
+      color: #374151;
+      user-select: none;
+    }
+
+    &__output {
+      margin: 0;
+      padding: 8px 10px;
+      font-size: 11px;
+      line-height: 1.5;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: #d1d5db;
+      background: #111827;
+      border-radius: 6px;
+      white-space: pre-wrap;
+      word-break: break-all;
+      max-height: 160px;
+      overflow-y: auto;
+    }
+
+    &__empty {
+      font-size: 11px;
+      color: #9aa2ad;
+      font-style: italic;
+      padding: 2px 0;
     }
   }
 

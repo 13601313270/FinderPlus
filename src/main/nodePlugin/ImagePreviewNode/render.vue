@@ -10,6 +10,7 @@ import { viewport } from '@renderer/canvas/viewport'
 import { useNodeTitle } from '@renderer/composables/useNodeTitle'
 import { useLocalizedMessages } from '@renderer/composables/useLocalizedMessages'
 import HelpDialog from '@renderer/components/HelpDialog.vue'
+import ImageFullscreenViewer from '@renderer/components/ImageFullscreenViewer.vue'
 import ImagePreviewHelpDialog from './ImagePreviewHelpDialog.vue'
 import { messages } from './i18n'
 
@@ -28,6 +29,9 @@ const node = computed(() => {
 
 // 帮助浮层开关（弹窗壳由 HelpDialog 负责）
 const showHelp = ref(false)
+
+// 全屏查看浮层开关
+const showFullscreen = ref(false)
 
 /**
  * 引擎里的 imageInput.value 是普通 TypeScript 数组属性，
@@ -207,6 +211,11 @@ function onImgLoad(e: Event): void {
   }
 }
 
+/** 打开全屏查看：仅在已有图片时可用 */
+function openFullscreen(): void {
+  if (imageUrl.value) showFullscreen.value = true
+}
+
 onUnmounted(() => {
   unsubscribe?.()
   clearImage()
@@ -218,8 +227,20 @@ onUnmounted(() => {
     <!-- 头部类型标签：与缩小图片尺寸节点区分；也可拖动移动节点 -->
     <div class="preview-card__header" @pointerdown.stop.prevent="startPreviewDrag">
       <span class="preview-card__header-title">{{ nodeTitle }}</span>
-      <button class="preview-card__help" type="button" :title="t('helpTitle')" @pointerdown.stop
-        @click.stop="showHelp = true">?</button>
+      <div class="preview-card__header-actions">
+        <button
+          class="preview-card__header-btn"
+          type="button"
+          :title="t('fullscreenHint')"
+          :disabled="!imageUrl"
+          @pointerdown.stop
+          @click.stop="openFullscreen"
+        >
+          <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
+        </button>
+        <button class="preview-card__help" type="button" :title="t('helpTitle')" @pointerdown.stop
+          @click.stop="showHelp = true">?</button>
+      </div>
     </div>
 
     <!-- 预览图区域：画布内拖拽 = 移动节点；越界 = writeBuffer + startDrag 导出 -->
@@ -266,6 +287,15 @@ onUnmounted(() => {
   <HelpDialog :visible="showHelp" :title="t('helpDialogTitle')" @close="showHelp = false">
     <ImagePreviewHelpDialog />
   </HelpDialog>
+
+  <!-- 全屏查看浮层：点击图片区域或 Esc 关闭 -->
+  <ImageFullscreenViewer
+    :visible="showFullscreen"
+    :src="imageUrl"
+    :alt="t('altPreview')"
+    :close-title="t('fullscreenClose')"
+    @close="showFullscreen = false"
+  />
 </template>
 
 <style scoped lang="less">
@@ -323,6 +353,39 @@ onUnmounted(() => {
     &:hover {
       background: #dbeafe;
       color: #2563eb;
+    }
+  }
+
+  &__header-actions {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  &__header-btn {
+    all: unset;
+    cursor: pointer;
+    flex-shrink: 0;
+    width: 18px;
+    height: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: #f3f4f6;
+    color: #6b7280;
+    line-height: 1;
+    transition: background 0.15s, color 0.15s;
+
+    &:hover:not(:disabled) {
+      background: #dbeafe;
+      color: #2563eb;
+    }
+
+    &:disabled {
+      cursor: default;
+      opacity: 0.4;
     }
   }
 

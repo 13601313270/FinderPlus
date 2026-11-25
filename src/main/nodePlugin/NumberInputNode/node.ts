@@ -1,18 +1,42 @@
 import { NumberValue } from '../../engine/data/NumberValue'
+import { InputPort } from '../../engine/port/InputPort'
 import { OutputPort } from '../../engine/port/OutputPort'
-import { Node } from '../../engine/node/Node'
-import type { InputPort } from '../../engine/port/InputPort'
+import { Node, type InputPortChangeSource } from '../../engine/node/Node'
 
 /**
- * 数字输入框节点：源头节点，框里写几就往外送几。
- * 没有输入端口，只有一个数字输出。
+ * 数字输入框节点：框里写几就往外送几。
  *
- * 形状上和 TextInputNode 是同一类（源头 + 单输出），差别只在值的类型标签：
+ * 有一个可选的输入端口 set：上游传来 NumberValue，节点把自己的 content 覆盖成它，
+ * 然后自动 commit 到输出端口——相当于"外部可以写我"。没有连线时这个端口不生效，节点就是纯源头。
+ *
+ * 形状上和 TextInputNode 是同一类（输入 + 单输出），差别只在值的类型标签：
  * 输出端口声明 'number'，提交 NumberValue——下游能不能接，由引擎按 kind 判定，节点自己不管。
  */
 export class NumberInputNode extends Node {
   static readonly TYPE = 'number-input'
   readonly type = NumberInputNode.TYPE
+
+  /** 输入端口：外部驱动节点内容 */
+  readonly setInput = new InputPort('set', {
+    accepts: [NumberValue],
+    label: {
+      zh: '外部值',
+      en: 'Set',
+      ja: '外部値',
+      ko: '외부 값',
+      es: 'Valor externo',
+      ar: 'قيمة خارجية',
+      fr: 'Valeur externe',
+      pt: 'Valor externo',
+      ru: 'Внешнее значение',
+      hi: 'बाहरी मान',
+      id: 'Nilai eksternal',
+      de: 'Externer Wert',
+      vi: 'Giá trị ngoài',
+      tr: 'Dış değer',
+      it: 'Valore esterno'
+    }
+  })
 
   /** 输出端口：数字 */
   readonly numberOutput = new OutputPort('number', NumberValue, {
@@ -37,6 +61,7 @@ export class NumberInputNode extends Node {
 
   constructor(id: string) {
     super(id)
+    this.addInput(this.setInput)
     this.addOutput(this.numberOutput)
     // 内容区硬约束：手柄 + 输入框 + padding ≈ 80px 高，宽 220px
     this.setBox(220, 82)
@@ -65,8 +90,25 @@ export class NumberInputNode extends Node {
     this.notifyChanged()
   }
 
-  /** 没有输入端口，永远收不到通知 */
-  inputPortReceiveValue(_ports: InputPort[]): void {}
+  /**
+   * 外部 setInput 端口值变化 → 覆盖 content 并 commit 给下游。
+   * - 有 NumberValue 进来（非 null）→ setNumber（内部会 commit + notifyChanged）
+   * - 有 NumberValue 进来（null）→ 不做任何事，保持自身数值
+   * - 端口断边清空（value 数组空）→ 不做任何事，节点保持自己的数值
+   */
+  inputPortReceiveValue(_ports: InputPort[], _source: InputPortChangeSource): void {
+    const [first] = this.setInput.value
+    if (first === undefined) {
+      // 断边清空：外部没人传值了，但不改节点自身数值，直接回 stable
+      this.completeRun()
+      return
+    }
+    if (first instanceof NumberValue && !first.isNull) {
+      this.setNumber(first.value!)
+    }
+    // 同步节点：消化完外部输入 → 回 stable
+    this.completeRun()
+  }
 
   getSaveDataByState(): Record<string, unknown> {
     return { ...super.getSaveDataByState(), content: this.content }

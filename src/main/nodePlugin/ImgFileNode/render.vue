@@ -11,6 +11,7 @@ import { useFileOpenInSystem } from '@renderer/composables/useFileOpenInSystem'
 import { useLocalizedMessages } from '@renderer/composables/useLocalizedMessages'
 import { viewport } from '@renderer/canvas/viewport'
 import HelpDialog from '@renderer/components/HelpDialog.vue'
+import ImageFullscreenViewer from '@renderer/components/ImageFullscreenViewer.vue'
 import { messages } from './i18n'
 import ImgFileHelpDialog from './ImgFileHelpDialog.vue'
 import ImageRedrawDialog from '../ImageGenNode/ImageRedrawDialog.vue'
@@ -29,6 +30,8 @@ const t = useLocalizedMessages(messages)
 const showHelp = ref(false)
 // 重绘弹窗开关
 const showRedrawDialog = ref(false)
+// 全屏查看浮层开关
+const showFullscreen = ref(false)
 // ImgFileNode 没有自己的 provider/model 配置，用硅基流动默认作为弹窗初始值
 const REDRAW_DEFAULT_PROVIDER: ImageProviderId = 'siliconflow'
 const REDRAW_DEFAULT_MODEL = ''
@@ -264,6 +267,19 @@ onUnmounted(() => {
       @click.stop="showHelp = true"
     >?</button>
 
+    <!-- 全屏查看入口：帮助按钮左侧，有缩略图时显示 -->
+    <button
+      v-if="thumbnailUrl"
+      class="file-card__fullscreen"
+      type="button"
+      :title="t('fullscreenHint')"
+      @pointerdown.stop
+      @dblclick.stop
+      @click.stop="showFullscreen = true"
+    >
+      <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
+    </button>
+
     <!-- 重绘入口：帮助按钮左侧，有文件时显示 -->
     <button
       v-if="fileName"
@@ -281,6 +297,15 @@ onUnmounted(() => {
   <HelpDialog :visible="showHelp" :title="t('helpDialogTitle')" @close="showHelp = false">
     <ImgFileHelpDialog />
   </HelpDialog>
+
+  <!-- 全屏查看浮层：点击图片区域或 Esc 关闭 -->
+  <ImageFullscreenViewer
+    :visible="showFullscreen"
+    :src="thumbnailUrl"
+    :alt="t('altPreview')"
+    :close-title="t('fullscreenClose')"
+    @close="showFullscreen = false"
+  />
 
   <!-- 重绘弹窗 -->
   <ImageRedrawDialog
@@ -474,11 +499,34 @@ onUnmounted(() => {
     }
   }
 
+  &__fullscreen {
+    all: unset;
+    position: absolute;
+    top: 6px;
+    right: 28px;
+    cursor: pointer;
+    width: 18px;
+    height: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: #f3f4f6;
+    color: #6b7280;
+    line-height: 1;
+    transition: background 0.15s, color 0.15s;
+
+    &:hover {
+      background: #dbeafe;
+      color: #2563eb;
+    }
+  }
+
   &__redraw {
     all: unset;
     position: absolute;
     top: 4px;
-    right: 30px;
+    right: 52px;
     cursor: pointer;
     padding: 2px 8px;
     font-size: 11px;

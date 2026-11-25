@@ -141,5 +141,39 @@ export const messages = {
     vi: 'Trợ giúp nút Tệp ảnh',
     tr: 'Görüntü Dosyası düğümü yardımı',
     it: 'Guida al nodo File immagine'
+  },
+  fullscreenHint: {
+    zh: '全屏查看',
+    en: 'View fullscreen',
+    ja: '全画面で表示',
+    ko: '전체 화면으로 보기',
+    es: 'Ver en pantalla completa',
+    ar: 'عرض بملء الشاشة',
+    fr: 'Afficher en plein écran',
+    pt: 'Ver em tela cheia',
+    ru: 'Открыть на весь экран',
+    hi: 'पूर्ण स्क्रीन में देखें',
+    id: 'Lihat layar penuh',
+    de: 'Vollbild anzeigen',
+    vi: 'Xem toàn màn hình',
+    tr: 'Tam ekranda görüntüle',
+    it: 'Visualizza a schermo intero'
+  },
+  fullscreenClose: {
+    zh: '关闭全屏',
+    en: 'Close fullscreen',
+    ja: '全画面を閉じる',
+    ko: '전체 화면 닫기',
+    es: 'Cerrar pantalla completa',
+    ar: 'إغلاق ملء الشاشة',
+    fr: 'Fermer le plein écran',
+    pt: 'Fechar tela cheia',
+    ru: 'Закрыть полноэкранный режим',
+    hi: 'पूर्ण स्क्रीन बंद करें',
+    id: 'Tutup layar penuh',
+    de: 'Vollbild schließen',
+    vi: 'Đóng toàn màn hình',
+    tr: 'Tam ekranı kapat',
+    it: 'Chiudi schermo intero'
   }
 } satisfies Record<string, LocalizedText>

@@ -32,6 +32,8 @@ export class PdfFileNode extends FileNode {
   private pageWidthValue = 0
   /** PDF 第一页天然高度（像素）。render.vue 的 pdfjs 加载后回写；0 表示尚未加载 */
   private pageHeightValue = 0
+  /** 当前 PDF 原始二进制（ArrayBuffer），供 render.vue 直接喂给 pdfjs，避免重复 readBinary */
+  private pdfArrayBuffer: ArrayBuffer | null = null
 
   constructor(id: string) {
     super(id, PdfFileValue)
@@ -56,7 +58,7 @@ export class PdfFileNode extends FileNode {
 
   /**
    * 写入 PDF 二进制内容并 commit fileOutput。
-   * 由 render.vue 在读完文件后调用（选文件按钮点击、或持久化恢复时自动读回）。
+   * 由 FileNode 基类的 reloadFileContent 调用；渲染层无需再调。
    *
    * @param base64  文件二进制的 base64 编码（由 fileApi.readBinary 返回）
    */
@@ -65,10 +67,15 @@ export class PdfFileNode extends FileNode {
     const bytes = base64ToBytes(base64)
     // 显式取 slice 后的纯 ArrayBuffer，避免 Uint8Array<ArrayBufferLike> 卡在 File 构造上
     const ab = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer
+    this.pdfArrayBuffer = ab
     const file = new File([ab], this.fileName, { type: 'application/pdf' })
     const hash = djb2(base64)
     this.fileOutput.commit(new this.fileValueClass(file, hash))
-    this.notifyChanged()
+  }
+
+  /** 渲染层获取最新 PDF ArrayBuffer，直接喂给 pdfjs；null 表示尚未加载 */
+  getPdfData(): ArrayBuffer | null {
+    return this.pdfArrayBuffer
   }
 
   /** 当前 PDF 第一页天然宽度（pdf 单位）；0 表示尚未加载 */

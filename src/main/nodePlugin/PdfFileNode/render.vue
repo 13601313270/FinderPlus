@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
-import { base64ToBytes } from '../../engine/data/base64'
 import { workspaceScene } from '../../engine/graph/SceneRegistry'
 import { PdfFileNode } from './node'
 import { MIN_PREVIEW_WIDTH, MAX_PREVIEW_WIDTH } from './node'
@@ -106,24 +105,20 @@ async function renderFirstPage(): Promise<void> {
   }
 }
 
-// —— fileName / 替换计数 变化 → 读 base64 → 加载 PDF → 渲染第一页 ——
+// —— fileName / 替换计数 变化 → 从 node 取已备好的 ArrayBuffer → 加载 PDF → 渲染第一页 ——
+// 数据准备（readBinary / setContent）由 FileNode 基类的 reloadFileContent 完成，
+// notifyChanged 保证在数据就绪后才触发本 watch，所以这里直接 node.getPdfData() 就能拿到
 let seqCounter = 0
-watch([fileName, fileRevision], async ([newName]) => {
+watch([fileName, fileRevision], async () => {
   destroyAll()
-  if (!newName) return
-  const mySeq = ++seqCounter
   const node = fileNode.value
-  if (!node) return
+  const ab = node?.getPdfData()
+  if (!node || !ab) return
+
+  const mySeq = ++seqCounter
+  if (mySeq !== seqCounter) return
 
   try {
-    const b64 = await window.fileApi.readBinary(newName)
-    if (mySeq !== seqCounter) return
-
-    node.setContent(b64)
-
-    // base64 → ArrayBuffer → 加载 PDF
-    const bytes = base64ToBytes(b64)
-    const ab = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer
     await loadDocument(ab)
 
     // 文件切换后重新渲染（canvas 可能已经 ready，也可能 onMounted 再来一次）

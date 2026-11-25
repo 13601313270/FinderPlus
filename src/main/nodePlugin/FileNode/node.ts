@@ -197,11 +197,11 @@ export abstract class FileNode extends Node {
     this.fileNameValue = fileName
     this.fileSizeValue = fileSize
     void this.commitPath()
-    this.notifyChanged()
     // 主动补读文件内容并 commit 业务输出端口。replaceFile 里显式调了，
     // setFile 也必须调——否则新拖入/新选的文件，输出端口要等 render.vue 的 watch 才能补上，
     // minimized 态 render.vue 不渲染就永远补不上。
-    void this.reloadFileContent()
+    // reloadFileContent 完成后再 notifyChanged，确保渲染层收到变更时数据已就绪
+    void this.reloadFileContent().then(() => { this.notifyChanged() })
   }
 
   /**
@@ -277,9 +277,9 @@ export abstract class FileNode extends Node {
       this.fileSizeValue = size
       this.fileRevisionValue += 1
       void this.commitPath()
-      this.notifyChanged()
 
       await this.reloadFileContent()
+      this.notifyChanged()
     } catch (err) {
       console.warn('[FileNode] 替换文件失败：', file.name, err)
     }
@@ -307,8 +307,8 @@ export abstract class FileNode extends Node {
       // 不是我的文件（fileName 可能在 replaceFile 里被换了）
       if (fileName !== this.fileNameValue) return
       this.fileRevisionValue += 1
-      this.notifyChanged()
       await this.reloadFileContent()
+      this.notifyChanged()
     })
   }
 

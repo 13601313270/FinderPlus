@@ -2,7 +2,7 @@ import { base64ToBytes } from '../../engine/data/base64'
 import { djb2 } from '../../engine/data/hash'
 import { ImgFileValue } from '../../engine/data/ImgFileValue'
 import { FileNode } from '../FileNode/node'
-import { inferImageMime } from './mime'
+import { inferMime } from '../../engine/mime'
 import {
   readImageEndpoint,
   IMAGE_PROVIDERS,
@@ -101,7 +101,7 @@ export class ImgFileNode extends FileNode {
    */
   setContent(base64: string): void {
     if (!this.fileName) return
-    const mime = inferImageMime(this.fileName)
+    const mime = inferMime(this.fileName) ?? 'image/*'
     // base64 → 原始字节 → new File
     const bytes = base64ToBytes(base64)
     // 显式取 slice 后的纯 ArrayBuffer，避免 TS 5.x 把 Uint8Array<ArrayBufferLike> 卡在 File 构造上
@@ -157,7 +157,7 @@ export class ImgFileNode extends FileNode {
    * 图片类型（MIME），从文件名后缀推断。render.vue 展示用。
    */
   get imageType(): string {
-    return this.fileName ? inferImageMime(this.fileName) : ''
+    return this.fileName ? inferMime(this.fileName) ?? 'image/*' : ''
   }
 
   /**
@@ -245,7 +245,7 @@ export class ImgFileNode extends FileNode {
     try {
       // @ts-ignore — 只在 renderer 里执行
       const b64 = await window.fileApi.readBinary(this.fileName)
-      const mime = inferImageMime(this.fileName)
+      const mime = inferMime(this.fileName) ?? 'image/*'
       refImage = `data:${mime};base64,${b64}`
     } catch (err) {
       return { error: `读取当前图片失败：${err instanceof Error ? err.message : String(err)}` }

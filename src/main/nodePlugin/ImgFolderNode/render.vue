@@ -10,7 +10,7 @@ import { viewport } from '@renderer/canvas/viewport'
 import { useNodeTitle } from '@renderer/composables/useNodeTitle'
 import { useLocalizedMessages } from '@renderer/composables/useLocalizedMessages'
 import { ImgFileNode } from '../ImgFileNode/node'
-import { inferImageMime } from '../ImgFileNode/mime'
+import { inferMime } from '../../engine/mime'
 import { ImgFolderNode } from './node'
 import { messages } from './i18n'
 import HelpDialog from '@renderer/components/HelpDialog.vue'
@@ -87,7 +87,7 @@ async function ensureThumb(child: ImgFileNode): Promise<void> {
     // @ts-ignore
     const b64 = await window.fileApi.readBinary(name)
     if (child.fileName !== name) return // 等待期间文件被替换，丢弃过期结果
-    const url = URL.createObjectURL(base64ToBlob(b64, inferImageMime(name)))
+    const url = URL.createObjectURL(base64ToBlob(b64, inferMime(name) ?? 'image/*'))
     releaseThumbUrl(child.id)
     thumbUrlByNode.set(child.id, url)
     thumbSourceByNode.set(child.id, name)

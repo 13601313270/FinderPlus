@@ -5,7 +5,7 @@ import { InputPort } from '../../engine/port/InputPort'
 import { MethodPort } from '../../engine/port/MethodPort'
 import { OutputPort } from '../../engine/port/OutputPort'
 import { Node, type InputPortChangeSource } from '../../engine/node/Node'
-import { inferAudioMime } from '../AudioFileNode/mime'
+import { inferMime } from '../../engine/mime'
 import {
   STT_PROVIDERS,
   getDefaultSttModel,
@@ -269,7 +269,7 @@ export class STTNode extends Node {
     const upstream = first instanceof AudioFileValue ? first.file : undefined
     if (upstream) {
       const bytes = new Uint8Array(await upstream.arrayBuffer())
-      const mime = upstream.type || inferAudioMime(upstream.name)
+      const mime = upstream.type || inferMime(upstream.name) || 'audio/*'
       return {
         file: upstream,
         base64: bytesToBase64(bytes),
@@ -280,7 +280,7 @@ export class STTNode extends Node {
     if (!this.localAudioBase64) return null
 
     const name = this.localAudioName || 'audio.wav'
-    const inferred = inferAudioMime(name)
+    const inferred = inferMime(name) ?? 'audio/*'
     const mime = inferred === 'audio/*' ? 'audio/mpeg' : inferred
     const bytes = base64ToBytes(this.localAudioBase64)
     const ab = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer

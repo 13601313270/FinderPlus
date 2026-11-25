@@ -4,7 +4,7 @@ import { base64ToBlob } from '../../engine/data/base64'
 import { workspaceScene } from '../../engine/graph/SceneRegistry'
 import { ImgFileNode } from './node'
 import { MIN_PREVIEW_WIDTH, MAX_PREVIEW_WIDTH } from './node'
-import { inferImageMime } from './mime'
+import { inferMime } from '../../engine/mime'
 import { useNodePosition } from '@renderer/composables/useNodePosition'
 import { useFileDragOut, setLastDragPaths } from '@renderer/composables/useFileDragOut'
 import { useFileOpenInSystem } from '@renderer/composables/useFileOpenInSystem'
@@ -145,7 +145,7 @@ watch([fileName, fileRevision], async ([newName]) => {
     const b64 = await window.fileApi.readBinary(newName)
     if (mySeq !== seqCounter) return
     node.setContent(b64)
-    const mime = inferImageMime(newName)
+    const mime = inferMime(newName) ?? 'image/*'
     const blob = base64ToBlob(b64, mime)
     const url = URL.createObjectURL(blob)
     thumbnailUrl.value = url

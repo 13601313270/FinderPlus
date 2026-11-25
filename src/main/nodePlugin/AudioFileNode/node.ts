@@ -5,7 +5,7 @@ import { NumberValue } from '../../engine/data/NumberValue'
 import { OutputPort } from '../../engine/port/OutputPort'
 import { MethodPort } from '../../engine/port/MethodPort'
 import { FileNode } from '../FileNode/node'
-import { inferAudioMime } from './mime'
+import { inferMime } from '../../engine/mime'
 import { getSharedAudioContext } from './sharedAudio'
 
 /** 音频文件后缀集合 */
@@ -118,7 +118,7 @@ export class AudioFileNode extends FileNode {
    */
   setContent(base64: string): void {
     if (!this.fileName) return
-    const mime = inferAudioMime(this.fileName)
+    const mime = inferMime(this.fileName) ?? 'audio/*'
     const bytes = base64ToBytes(base64)
     const ab = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer
     const file = new File([ab], this.fileName, { type: mime })
@@ -259,7 +259,7 @@ export class AudioFileNode extends FileNode {
   // —— 展示用元数据 ——
 
   get displayFormat(): string {
-    const mime = this.fileName ? inferAudioMime(this.fileName) : ''
+    const mime = this.fileName ? inferMime(this.fileName) ?? 'audio/*' : ''
     const map: Record<string, string> = {
       'audio/mpeg': 'MP3',
       'audio/wav': 'WAV',
@@ -275,7 +275,7 @@ export class AudioFileNode extends FileNode {
 
   /** 当前音频 MIME */
   get audioType(): string {
-    return this.fileName ? inferAudioMime(this.fileName) : ''
+    return this.fileName ? inferMime(this.fileName) ?? 'audio/*' : ''
   }
 
   // —— Node 基类钩子 ——

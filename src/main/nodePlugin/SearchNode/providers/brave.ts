@@ -20,7 +20,7 @@ import type { SearchProvider, SearchResult } from '../../../../shared/searchProv
 export const braveAdapter: SearchProvider = {
   id: 'brave',
 
-  async search(query: string, count: number, key?: string): Promise<SearchResult[]> {
+  async search(query: string, count: number, key?: string, signal?: AbortSignal): Promise<SearchResult[]> {
     if (!key) {
       throw new Error('Brave Search 需要 API Key，请在全局设置 → 联网搜索 中填入')
     }
@@ -33,7 +33,8 @@ export const braveAdapter: SearchProvider = {
         'Authorization': `Bearer ${key}`,
         'X-Subscription-Token': key,
         'Accept': 'application/json'
-      }
+      },
+      signal
     })
 
     if (!resp.ok) {

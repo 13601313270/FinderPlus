@@ -112,7 +112,9 @@ export class SearchNode extends Node {
   private _lastProvider = ''
   private _lastQuery = ''
   private _lastCount = 0
-  private _running = false
+
+  /** 当前搜索请求的 AbortController；beforeDestroy 时 abort 掉 in-flight 的 fetch */
+  private abortController: AbortController | null = null
 
   constructor(id: string) {
     super(id)
@@ -127,7 +129,8 @@ export class SearchNode extends Node {
   isPositionAcceptFileDrop(_relativeX: number, _relativeY: number): boolean { return false }
   onFileDrop(_sourcePath: string): void { /* 不处理 */ }
 
-  /** queryInput 上游 commit → 刷新状态，不自动执行；由用户点按钮触发 */
+  /** queryInput 上游 commit → 只刷新 UI，不自动执行；由用户点按钮触发。
+   *  脏标记（dirty）由基类 _onInputPortChanged 自动处理，这里只负责通知 UI 重绘。 */
   inputPortReceiveValue(_ports: InputPort[]): void {
     this.notifyChanged()
   }
@@ -182,37 +185,34 @@ export class SearchNode extends Node {
   }
 
   /**
-   * 执行搜索：beginRun → 搜索 → commit → completeRun/failRun → notifyChanged
+   * 执行搜索：前置校验 → beginRun → 搜索 → commit → completeRun/failRun → notifyChanged
    *
    * 触发源：
-   *   1) queryInput.commit → 上游节点 commit 了搜索词 → 自动用它执行
-   *   2) runPort.runOnce()   → 用户手动点按钮 → 用节点内置 query 或 queryInput 的值
+   *   1) runPort.onTrigger → 上游 MethodPort commit 信号 → 等同点按钮
+   *   2) run()             → render.vue 里的「搜索」按钮
+   *
+   * 手动节点语义：queryInput 收到上游值只标 dirty（基类 _onInputPortChanged 处理），
+   * 不自动跑——等用户点按钮。前置校验失败（搜索词空 / 未实现 provider / 缺 Key）
+   * 还没 beginRun，只把 UI status 置 error，不进 running；真正 beginRun 之后的失败才 failRun。
    */
   async runOnce(): Promise<void> {
-    console.log('[SearchNode] runOnce called, _running=', this._running, '_query=', JSON.stringify(this._query))
-    console.log('[SearchNode] queryInput.value=', this.queryInput.value.length, 'items', this.queryInput.value.map(v => v?.constructor?.name + ':' + String((v as any)?.value ?? '<null>')))
-    if (this._running) return
-    this._running = true
+    if (this._status === 'running') return
 
     // —— 1. 确定搜索词 ——
     let query = ''
 
     // 优先 queryInput 上游最近一次 commit 的值
     const [upstream] = this.queryInput.value
-    console.log('[SearchNode] upstream=', upstream ? upstream.constructor.name : 'undefined', 'instanceof StringValue?', upstream instanceof StringValue)
     if (upstream instanceof StringValue && !upstream.isNull && upstream.value?.trim()) {
       query = upstream.value.trim()
-      console.log('[SearchNode] query from upstream:', query)
     }
 
     // 再退回节点内置
     if (!query) query = this._query.trim()
-    console.log('[SearchNode] final query=', JSON.stringify(query))
 
     if (!query) {
       this._status = 'error'
       this._lastError = '搜索词为空，请填写节点内置搜索词或连接上游节点 commit 搜索词'
-      this._running = false
       this.notifyChanged()
       this.commitMeta({
         query: '', provider: '', count: 0, error: this._lastError
@@ -229,7 +229,6 @@ export class SearchNode extends Node {
     if (!adapter) {
       this._status = 'error'
       this._lastError = `Provider "${preset.label}" 适配器未实现，当前只有 Brave 和 DuckDuckGo HTML 可用。请切换 provider。`
-      this._running = false
       this.notifyChanged()
       this.commitMeta({
         query, provider: providerId, count: this._count, error: this._lastError
@@ -241,7 +240,6 @@ export class SearchNode extends Node {
     if (preset.requiresKey && !key) {
       this._status = 'error'
       this._lastError = `Provider "${preset.label}" 需要 API Key，请在全局设置 → 联网搜索 中填入`
-      this._running = false
       this.notifyChanged()
       this.commitMeta({
         query, provider: providerId, count: this._count, error: this._lastError
@@ -250,6 +248,7 @@ export class SearchNode extends Node {
     }
 
     // —— 4. 执行 ——
+    this.beginRun()
     this._status = 'running'
     this._lastError = ''
     this._lastQuery = query
@@ -257,38 +256,53 @@ export class SearchNode extends Node {
     this._lastProvider = providerId
     this.notifyChanged()
 
+    // 每次请求 fresh controller；beforeDestroy 会 abort 掉 in-flight 请求
+    const controller = new AbortController()
+    this.abortController = controller
+
     const t0 = performance.now()
-    let results: SearchResult[]
+    let results: SearchResult[] = []
     let err: string | undefined
+    let aborted = false
 
     try {
-      results = await adapter.search(query, this._count, key)
+      results = await adapter.search(query, this._count, key, controller.signal)
     } catch (e) {
-      results = []
-      err = e instanceof Error ? e.message : String(e)
+      if (e instanceof DOMException && e.name === 'AbortError') {
+        aborted = true
+      } else {
+        err = e instanceof Error ? e.message : String(e)
+      }
+    } finally {
+      if (this.abortController === controller) this.abortController = null
     }
+
+    // 节点销毁时 abort → 静默退出，不 commit、不碰状态
+    if (aborted) return
+
     const durationMs = Math.round(performance.now() - t0)
 
     if (err) {
       this._status = 'error'
       this._lastError = err
+      this.commitResults(results)
+      this.commitMeta({
+        query, provider: providerId, count: results.length, durationMs, error: err
+      })
+      this.failRun() // 失败 → running 兜底回到 dirty/error
     } else {
       this._status = 'done'
       this._lastError = ''
+      this.commitResults(results)
+      this.commitMeta({
+        query,
+        provider: providerId,
+        count: results.length,
+        truncated: results.length >= this._count,
+        durationMs
+      })
+      this.completeRun() // 成功产出 → stable
     }
-
-    // —— 5. commit 两个端口 ——
-    this.commitResults(results)
-    this.commitMeta({
-      query,
-      provider: providerId,
-      count: results.length,
-      truncated: results.length >= this._count,
-      durationMs,
-      error: err
-    })
-
-    this._running = false
     this.notifyChanged()
   }
 
@@ -320,5 +334,11 @@ export class SearchNode extends Node {
     if (typeof state.q === 'string') this._query = state.q
     if (typeof state.c === 'number') this._count = Math.max(1, Math.min(20, state.c))
     if (typeof state.p === 'string') this._providerOverride = state.p as SearchProviderId | ''
+  }
+
+  /** 节点销毁时 abort 掉 in-flight 的搜索请求，避免残留响应回写已删除的节点 */
+  async beforeDestroy(): Promise<void> {
+    this.abortController?.abort()
+    this.abortController = null
   }
 }

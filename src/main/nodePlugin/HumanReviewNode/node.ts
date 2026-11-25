@@ -1,9 +1,23 @@
 import { NumberValue } from '../../engine/data/NumberValue'
 import { StringValue } from '../../engine/data/StringValue'
+import { BoolValue } from '../../engine/data/BoolValue'
+import { JsonValue } from '../../engine/data/JsonValue'
+import { MultiModalValue } from '../../engine/data/MultiModalValue'
 import { FileValue } from '../../engine/data/FileValue'
 import { HtmlFileValue } from '../../engine/data/HtmlFileValue'
 import { ImgFileValue } from '../../engine/data/ImgFileValue'
-import { JsonValue } from '../../engine/data/JsonValue'
+import { NumberCollectionValue } from '../../engine/data/NumberCollectionValue'
+import { StringCollectionValue } from '../../engine/data/StringCollectionValue'
+import { BoolCollectionValue } from '../../engine/data/BoolCollectionValue'
+import { JsonCollectionValue } from '../../engine/data/JsonCollectionValue'
+import { ImgFileCollectionValue } from '../../engine/data/ImgFileCollectionValue'
+import { TxtFileCollectionValue } from '../../engine/data/TxtFileCollectionValue'
+import { HtmlFileCollectionValue } from '../../engine/data/HtmlFileCollectionValue'
+import { JsonFileCollectionValue } from '../../engine/data/JsonFileCollectionValue'
+import { PdfFileCollectionValue } from '../../engine/data/PdfFileCollectionValue'
+import { VideoFileCollectionValue } from '../../engine/data/VideoFileCollectionValue'
+import { AudioFileCollectionValue } from '../../engine/data/AudioFileCollectionValue'
+import { MixFileCollectionValue } from '../../engine/data/mixFileCollectionValue'
 import { InputPort } from '../../engine/port/InputPort'
 import { OutputPort } from '../../engine/port/OutputPort'
 import { MethodPort } from '../../engine/port/MethodPort'
@@ -41,7 +55,29 @@ export class HumanReviewNode extends Node {
 
   /** 输入端口：列出所有现有 Value 子类 */
   readonly input = new InputPort('input', {
-    accepts: [NumberValue, StringValue, FileValue, HtmlFileValue, JsonValue],
+    accepts: [
+      // 标量
+      NumberValue,
+      StringValue,
+      BoolValue,
+      JsonValue,
+      MultiModalValue,
+      // 文件：FileValue 覆盖全部文件子类（txt/html/json/img/pdf/audio/video）
+      FileValue,
+      // 集合
+      NumberCollectionValue,
+      StringCollectionValue,
+      BoolCollectionValue,
+      JsonCollectionValue,
+      ImgFileCollectionValue,
+      TxtFileCollectionValue,
+      HtmlFileCollectionValue,
+      JsonFileCollectionValue,
+      PdfFileCollectionValue,
+      VideoFileCollectionValue,
+      AudioFileCollectionValue,
+      MixFileCollectionValue,
+    ],
     label: {
       zh: '输入',
       en: 'Input',
@@ -495,8 +531,10 @@ export class HumanReviewNode extends Node {
       })
 
       // —— 先处理图片：upload 拿 image_key，卡片里用独立 img element 展示 ——
-      let imageKey: string | undefined
+      const imageKeys: string[] = []
       let markdownBody = textLabel
+      // —— fileValue：卡片里只显示文件名，紧接着单独发一条 file 附件消息 ——
+      let fileToSend: { fileName: string; buffer: ArrayBuffer } | undefined
       if (value instanceof ImgFileValue && !value.isNull && value.file) {
         const buffer = await value.file.arrayBuffer()
         // @ts-ignore
@@ -510,8 +548,31 @@ export class HumanReviewNode extends Node {
           w.notificationApi?.show('飞书推送失败', uploadRes?.error || '图片上传失败')
           return
         }
-        imageKey = uploadRes.imageKey
+        imageKeys.push(uploadRes.imageKey)
         markdownBody = `${textLabel}\n\n**文件**: \`${value.file.name}\``
+      } else if (value instanceof ImgFileCollectionValue && !value.isNull && value.items) {
+        // 图片集合：逐张上传，卡片里用多个 img element 展示
+        if (value.items.length === 0) {
+          markdownBody = `${textLabel}\n\n_(空图片集合)_`
+        } else {
+          for (const img of value.items) {
+            if (!img.file) continue
+            const buffer = await img.file.arrayBuffer()
+            // @ts-ignore
+            const uploadRes = await window.feishuApi?.uploadImage({
+              appId: creds.appId,
+              appSecret: creds.appSecret,
+              fileName: img.file.name || 'image.png',
+              buffer
+            })
+            if (!uploadRes?.ok) {
+              w.notificationApi?.show('飞书推送失败', uploadRes?.error || '图片上传失败')
+              return
+            }
+            imageKeys.push(uploadRes.imageKey)
+          }
+          markdownBody = `${textLabel}\n\n**图片**: \`${value.items.length} 张\``
+        }
       } else if (value instanceof StringValue && !value.isNull) {
         // 字符串值：内容本身放 markdown（截断到 1000 字符，避免卡片过长）
         const raw = (value as unknown as { value?: string }).value ?? ''
@@ -523,20 +584,24 @@ export class HumanReviewNode extends Node {
         const pretty = JSON.stringify(raw, null, 2)
         const snippet = pretty.length > 1500 ? pretty.slice(0, 1500) + '\n…(已截断)' : pretty
         markdownBody = `${textLabel}\n\n\`\`\`json\n${snippet}\n\`\`\``
-      } else if (!value.isNull && typeof value.displayLabel === 'string') {
-        markdownBody = `${textLabel}\n\n**内容**: \`${value.displayLabel}\``
-      }
-
-      // —— HtmlFileValue：卡片里只显示文件名，紧接着单独发一条 file 附件消息 ——
-      let htmlFileToSend: { fileName: string; buffer: ArrayBuffer } | undefined
-      if (value instanceof HtmlFileValue && !value.isNull && value.file) {
-        htmlFileToSend = {
+      } else if (value instanceof StringCollectionValue && !value.isNull && value.items) {
+        // 字符串集合：逐条展开显示每个字符串
+        if (value.items.length === 0) {
+          markdownBody = `${textLabel}\n\n_(空字符串集合)_`
+        } else {
+          const body = value.items.map((item, i) => `${i + 1}. ${item.value ?? ''}`).join('\n')
+          const snippet = body.length > 1500 ? body.slice(0, 1500) + '\n…(已截断)' : body
+          markdownBody = `${textLabel}\n\n${snippet}`
+        }
+      } else if (value instanceof HtmlFileValue && !value.isNull && value.file) {
+        fileToSend = {
           fileName: value.file.name || 'index.html',
           buffer: await value.file.arrayBuffer()
         }
         markdownBody = `${textLabel}\n\n**HTML 文件**: \`${value.file.name}\`\n\n_点击下方文件附件查看完整内容_`
+      } else if (!value.isNull && typeof value.displayLabel === 'string') {
+        markdownBody = `${textLabel}\n\n**内容**: \`${value.displayLabel}\``
       }
-
       // —— 拼飞书卡片 JSON（Card JSON 2.0）——
       const card = {
         schema: '2.0',
@@ -549,9 +614,7 @@ export class HumanReviewNode extends Node {
           elements: [
             { tag: 'markdown', content: markdownBody },
             // 图片值：独立 img element（Card JSON 2.0 必须用 img tag，markdown 不支持 <img>）
-            ...(imageKey
-              ? [{ tag: 'img', img_key: imageKey, alt: { tag: 'plain_text', content: '' } }]
-              : []),
+            ...imageKeys.map(key => ({ tag: 'img', img_key: key, alt: { tag: 'plain_text', content: '' } })),
             { tag: 'hr' },
             // 同意按钮：直接 callback，不需要理由
             {
@@ -618,7 +681,7 @@ export class HumanReviewNode extends Node {
       }
 
       // —— HtmlFileValue：发完卡片后，紧接着发一条文件附件消息 ——
-      if (htmlFileToSend) {
+      if (fileToSend) {
         try {
           // @ts-ignore
           const fileRes = await window.feishuApi?.sendFile({
@@ -627,8 +690,8 @@ export class HumanReviewNode extends Node {
             receiveId: person.receiveId,
             receiveIdType: person.receiveIdType,
             kind: 'file',
-            fileName: htmlFileToSend.fileName,
-            buffer: htmlFileToSend.buffer
+            fileName: fileToSend.fileName,
+            buffer: fileToSend.buffer
           })
           if (fileRes && !fileRes.ok) {
             w.notificationApi?.show('飞书 HTML 文件发送失败', fileRes.error || '未知错误')

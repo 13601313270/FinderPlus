@@ -260,8 +260,11 @@ export interface SearchMeta {
 export interface SearchProvider {
   /** Provider id（对应 SEARCH_PROVIDERS 的 key） */
   readonly id: SearchProviderId
-  /** 执行搜索并 normalize */
-  search(query: string, count: number, key?: string): Promise<SearchResult[]>
+  /**
+   * 执行搜索并 normalize。
+   * @param signal 可选的 AbortSignal——节点销毁 / 取消时 abort 掉 in-flight 的 fetch
+   */
+  search(query: string, count: number, key?: string, signal?: AbortSignal): Promise<SearchResult[]>
 }
 
 // —— 静态 import 所有已实现的 adapter（ESM 环境不能用 require） ——

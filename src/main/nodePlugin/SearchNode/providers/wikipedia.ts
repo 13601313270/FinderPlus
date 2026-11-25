@@ -9,22 +9,9 @@
 
 import type { SearchProvider, SearchResult } from '../../../../shared/searchProviders'
 
-const WIKI_SEARCH = 'https://en.wikipedia.org/api/rest_v1/page/title/'
 const WIKI_SUMMARY = 'https://en.wikipedia.org/api/rest_v1/page/summary/'
 
 const STRIP_TAGS = /<[^>]+>/g
-
-interface WikiSearchResp {
-  // page/title 是 exact match 的候选
-  batchcomplete?: string
-  query?: {
-    search?: Array<{
-      title: string
-      pageid: number
-      snippet?: string
-    }>
-  }
-}
 
 interface WikiSummaryResp {
   type?: string
@@ -45,13 +32,13 @@ function stripHtml(html: string): string {
 export const wikipediaAdapter: SearchProvider = {
   id: 'wikipedia',
 
-  async search(query: string, count: number): Promise<SearchResult[]> {
+  async search(query: string, count: number, _key?: string, signal?: AbortSignal): Promise<SearchResult[]> {
     // Step 1: 用 MediaWiki action API 搜词条（REST v1 没有专门的 search endpoint）
     const searchUrl =
       `https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(query)}` +
       `&srlimit=${Math.min(count, 10)}&format=json&srprop=snippet&utf8=1`
 
-    const searchResp = await fetch(searchUrl)
+    const searchResp = await fetch(searchUrl, { signal })
     if (!searchResp.ok) {
       throw new Error(`Wikipedia search HTTP ${searchResp.status}`)
     }
@@ -68,7 +55,7 @@ export const wikipediaAdapter: SearchProvider = {
     const summaryPromises = candidates.slice(0, count).map(async (c) => {
       try {
         const summaryUrl = WIKI_SUMMARY + encodeURIComponent(c.title.replace(/ /g, '_'))
-        const r = await fetch(summaryUrl)
+        const r = await fetch(summaryUrl, { signal })
         if (!r.ok) return null
         const data = (await r.json()) as WikiSummaryResp
         return data

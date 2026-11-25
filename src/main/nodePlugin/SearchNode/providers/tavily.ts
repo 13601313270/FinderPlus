@@ -26,7 +26,7 @@ import type { SearchProvider, SearchResult } from '../../../../shared/searchProv
 export const tavilyAdapter: SearchProvider = {
   id: 'tavily',
 
-  async search(query: string, count: number, key?: string): Promise<SearchResult[]> {
+  async search(query: string, count: number, key?: string, signal?: AbortSignal): Promise<SearchResult[]> {
     if (!key) {
       throw new Error('Tavily 需要 API Key，请在全局设置 → 联网搜索 中填入')
     }
@@ -41,7 +41,8 @@ export const tavilyAdapter: SearchProvider = {
         search_depth: 'basic',
         include_answer: false,
         include_raw_content: false
-      })
+      }),
+      signal
     })
 
     if (!resp.ok) {

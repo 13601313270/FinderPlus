@@ -1,0 +1,78 @@
+import type { LocalizedText } from '../../../shared/language'
+
+/**
+ * HumanPicker 节点卡片内的全部文案。
+ *
+ * 放在节点自己的文件夹里，跟随节点一起搬运；已覆盖 LANGUAGE_CODES 的全部语言，
+ * 若将来新增语言码未补齐，仍由 useLocalizedMessages → resolveLocalizedText 兜底到英语。
+ */
+export const messages = {
+  pickerLabel: {
+    zh: '从集合中选择',
+    en: 'Pick from collection',
+    ja: 'コレクションから選択',
+    ko: '컬렉션에서 선택',
+    es: 'Elegir de la colección',
+    ar: 'اختر من المجموعة',
+    fr: 'Choisir dans la collection',
+    pt: 'Escolher da coleção',
+    ru: 'Выбрать из коллекции',
+    hi: 'संग्रह से चुनें',
+    id: 'Pilih dari koleksi',
+    de: 'Aus Sammlung auswählen',
+    vi: 'Chọn từ bộ sưu tập',
+    tr: 'Koleksiyondan seç',
+    it: 'Scegli dalla raccolta',
+  },
+  awaitingInput: {
+    zh: '（等待集合输入）',
+    en: '(Waiting for collection)',
+    ja: '（コレクション入力待ち）',
+    ko: '(컬렉션 입력 대기)',
+    es: '(Esperando colección)',
+    ar: '(في انتظار المجموعة)',
+    fr: '(En attente de la collection)',
+    pt: '(Aguardando coleção)',
+    ru: '(Ожидание коллекции)',
+    hi: '(संग्रह की प्रतीक्षा में)',
+    id: '(Menunggu koleksi)',
+    de: '(Warten auf Sammlung)',
+    vi: '(Đang chờ bộ sưu tập)',
+    tr: '(Koleksiyon bekleniyor)',
+    it: '(In attesa della raccolta)',
+  },
+  emptyCollection: {
+    zh: '（空集合）',
+    en: '(Empty collection)',
+    ja: '（空のコレクション）',
+    ko: '(빈 컬렉션)',
+    es: '(Colección vacía)',
+    ar: '(مجموعة فارغة)',
+    fr: '(Collection vide)',
+    pt: '(Coleção vazia)',
+    ru: '(Пустая коллекция)',
+    hi: '(खाली संग्रह)',
+    id: '(Koleksi kosong)',
+    de: '(Leere Sammlung)',
+    vi: '(Bộ sưu tập trống)',
+    tr: '(Boş koleksiyon)',
+    it: '(Raccolta vuota)',
+  },
+  queueRemaining: {
+    zh: '队列中还有 {n} 个集合',
+    en: '{n} more in queue',
+    ja: 'キューにあと {n} 件',
+    ko: '큐에 {n}개 남음',
+    es: '{n} más en la cola',
+    ar: '{n} أخرى في الطابور',
+    fr: '{n} de plus dans la file',
+    pt: '{n} mais na fila',
+    ru: 'Ещё {n} в очереди',
+    hi: 'कतार में {n} और',
+    id: '{n} lagi dalam antrean',
+    de: 'Noch {n} in der Warteschlange',
+    vi: 'Còn {n} trong hàng đợi',
+    tr: 'Kuyrukta {n} tane daha',
+    it: 'Altri {n} in coda',
+  },
+} satisfies Record<string, LocalizedText>

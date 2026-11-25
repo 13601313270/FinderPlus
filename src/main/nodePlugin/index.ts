@@ -35,6 +35,7 @@ import { manifest as audioSpeedManifest } from './AudioSpeedNode'
 import { manifest as audioPlayManifest } from './AudioPlayNode'
 import { manifest as audioMergeManifest } from './AudioMergeNode'
 import { manifest as humanReviewManifest } from './HumanReviewNode'
+import { manifest as humanPickerManifest } from './HumanPickerNode'
 import { manifest as stringConcatManifest } from './StringConcatNode'
 import { manifest as commandManifest } from './CommandNode'
 import { manifest as codeManifest } from './CodeNode'
@@ -109,6 +110,7 @@ const functionalManifests: NodePluginManifest[] = [
   audioPlayManifest,
   audioMergeManifest,
   humanReviewManifest,
+  humanPickerManifest,
   stringConcatManifest,
   convertManifest,
   commandManifest,

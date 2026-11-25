@@ -330,7 +330,6 @@ export class HumanPickerNode extends Node {
     if (index < 0 || index >= items.length) return
 
     const picked = items[index]
-    debugger
     this.selectionOutput.commit(picked.clone(), { force: true })
     // 更新飞书卡片为已处理状态
     this._updateFeishuCard(index, picked.displayLabel || picked.constructor.name)

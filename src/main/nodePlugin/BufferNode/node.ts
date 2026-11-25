@@ -199,22 +199,18 @@ export abstract class BufferNode extends Node {
    * 上游推值进队列 ≠ 输出应该跟着变（输出是用户点"出"才取的），所以没有 dirty 语义。
    */
   _onInputPortChanged(ports: InputPort[], source: InputPortChangeSource): void {
-    debugger
     this.inputPortReceiveValue(ports, source)
   }
 
   inputPortReceiveValue(_ports: InputPort[], _source: InputPortChangeSource): void {
     if (_source === 'receive') {
       const [value] = this.inputPort.value
-      debugger
       if (value === undefined) {
         // 上游断开 / 清空：允许同一个值再次送进来时重新入缓冲区
         this.lastEnqueued = undefined
         return
       }
-      debugger
       if (value === this.lastEnqueued) return
-      debugger
       this.lastEnqueued = value
       this.items.push(value)
       this.notifyChanged()

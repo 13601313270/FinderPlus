@@ -187,7 +187,6 @@ export class OutputPort {
     this.currentValue = value
     if (changed) {
       // 通知 Edge 有新的值；force 向下透传到 InputPort.receive，让整条链路跳过排重
-      debugger
       this.edges.forEach(edge => edge.transferData(value, force))
       // 注意：**不在此处回 stable**——节点可能有多个 OutputPort，也可能在 running 期间多次 commit
       // （如 CodeNode 在用户代码的 Promise.then/setTimeout 里不断 callOutputPort）。

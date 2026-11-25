@@ -725,6 +725,13 @@ export abstract class Node {
   }
 
   /**
+   * 子节点初始化就绪后发来的信息。
+   * 比如 FileNode 子类需要更新文件内容。
+   */
+  onChildReady(child: Node): void {
+  }
+
+  /**
    * 删除前钩子，异步。Scene.removeNode 会先 await 它再真正断开边、删记录、落库。
    * 子类 override 做清理工作——比如 FileNode 需要先删文件系统里的文件，
    * 或者展示节点需要弹确认框。

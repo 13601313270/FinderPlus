@@ -70,7 +70,11 @@ export class ImgFileNode extends FileNode {
   override onReady(): void {
     super.onReady()
     if (this.fileNameValue) {
-      void this.reloadFileContent()
+      void this.reloadFileContent().then(() => {
+        if (this.containerNode) {
+          this.containerNode.onChildReady(this)
+        }
+      })
     }
   }
 

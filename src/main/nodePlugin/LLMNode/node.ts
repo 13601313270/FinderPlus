@@ -1,5 +1,7 @@
 import { StringValue } from '../../engine/data/StringValue'
 import { JsonValue } from '../../engine/data/JsonValue'
+import { MultiModalValue, wrapAsMultiModal } from '../../engine/data/MultiModalValue'
+import { ImgFileValue } from '../../engine/data/ImgFileValue'
 import { InputPort } from '../../engine/port/InputPort'
 import { MethodPort } from '../../engine/port/MethodPort'
 import { OutputPort } from '../../engine/port/OutputPort'
@@ -163,6 +165,43 @@ const OUTPUT_PORT_LABEL = {
   it: 'Risposta'
 } as const
 
+/** 把 MultiModalValue 转成 OpenAI 兼容的 user message content：纯文本 → string，含图片 → content[] 数组 */
+async function buildUserContent(
+  mm: MultiModalValue
+): Promise<string | Array<{ type: string; [k: string]: unknown }>> {
+  if (mm.isNull || mm.parts.length === 0) return ''
+
+  if (mm.parts.every(p => p.type === 'text')) {
+    return mm.textContent
+  }
+
+  const content: Array<{ type: string; [k: string]: unknown }> = []
+  for (const part of mm.parts) {
+    if (part.type === 'text') {
+      content.push({ type: 'text', text: part.text })
+    } else if (part.type === 'image') {
+      const dataUrl = await fileToDataURL(part.file)
+      content.push({ type: 'image_url', image_url: { url: dataUrl } })
+    }
+  }
+  return content
+}
+
+/** File → data URL（图片转 base64 供多模态 API 使用） */
+function fileToDataURL(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(reader.result as string)
+    reader.onerror = () => reject(reader.error)
+    reader.readAsDataURL(file)
+  })
+}
+
+/** prompt 是否为空：既没有非空文本、也没有图片 */
+function isPromptEmpty(mm: MultiModalValue): boolean {
+  return mm.parts.length === 0 || (mm.textContent.trim().length === 0 && mm.imageFiles.length === 0)
+}
+
 export class LLMNode extends Node {
   static readonly TYPE = 'llm'
   readonly type = LLMNode.TYPE
@@ -199,7 +238,7 @@ export class LLMNode extends Node {
 
   /** 输入端口：用户提示词（接了边就用端口值，没接边就用内部文本框） */
   readonly promptInput = new InputPort('prompt', {
-    accepts: [StringValue],
+    accepts: [StringValue, ImgFileValue, MultiModalValue],
     label: {
       zh: '用户设定prompt',
       en: 'User prompt',
@@ -533,27 +572,37 @@ export class LLMNode extends Node {
   /**
    * system / prompt 均支持两种来源：上游 InputPort（接了边且有值就用它）或节点内部文本框（没接边或无值时用）。
    */
-  private resolveInputs(): { system: string; prompt: string } {
+  private resolveInputs(): { system: string; promptMm: MultiModalValue } {
     let system = this.localSystem
     const [sysFirst] = this.systemInput.value
     if (sysFirst instanceof StringValue && !sysFirst.isNull && sysFirst.value) {
       system = sysFirst.value!
     }
 
-    let prompt = this.localPrompt
+    // 有连线 → 取端口值（可能是 StringValue / ImgFileValue / MultiModalValue），统一包装成 MultiModalValue；
+    // 没连线或上游为空 → 回退内部文本框
     const [promptFirst] = this.promptInput.value
-    if (promptFirst instanceof StringValue && !promptFirst.isNull && promptFirst.value) {
-      prompt = promptFirst.value!
+    if (promptFirst !== undefined) {
+      const wrapped = wrapAsMultiModal(promptFirst)
+      if (!isPromptEmpty(wrapped)) {
+        return { system, promptMm: wrapped }
+      }
     }
-    return { system, prompt }
+    return {
+      system,
+      promptMm: new MultiModalValue(
+        this.localPrompt ? [{ type: 'text', text: this.localPrompt }] : []
+      )
+    }
   }
 
   /** 真正执行取值 + 检查 + fetch；由防抖定时器或手动触发 */
   private doFetch(): void {
-    const { system, prompt } = this.resolveInputs()
+    const { system, promptMm } = this.resolveInputs()
 
-    // 本地 LLM：跳过 API Key 校验，走 IPC 而不是 fetch
+    // 本地 LLM：只吃纯文本，跳过 API Key 校验，走 IPC 而不是 fetch
     if (this.provider === 'local') {
+      const prompt = promptMm.textContent
       if (!prompt.trim()) {
         this.status = 'idle'
         this.response = ''
@@ -576,7 +625,7 @@ export class LLMNode extends Node {
       return
     }
 
-    if (!prompt.trim()) {
+    if (isPromptEmpty(promptMm)) {
       this.status = 'idle'
       this.response = ''
       this.errorMessage = ''
@@ -585,7 +634,7 @@ export class LLMNode extends Node {
     }
 
     const myRequestId = ++this.requestId
-    void this.fetchAndCommit(system, prompt, myRequestId)
+    void this.fetchAndCommit(system, promptMm, myRequestId)
   }
 
   /**
@@ -730,7 +779,7 @@ export class LLMNode extends Node {
   /** 异步调用 Provider API，完成后写 response + commit 到输出端口 */
   private async fetchAndCommit(
     system: string,
-    prompt: string,
+    promptMm: MultiModalValue,
     myRequestId: number
   ): Promise<void> {
     this.beginRun()
@@ -738,7 +787,9 @@ export class LLMNode extends Node {
     this.errorMessage = ''
     this.notifyChanged()
 
-    // 构建 messages：system 始终放最前面；chatMode 开启时带上历史；最后拼当前 prompt
+    // 构建 messages：system 始终放最前面；chatMode 开启时带上历史；
+    // 最后拼当前 prompt（纯文本 → string，含图片 → content[] 数组）
+    const userContent = await buildUserContent(promptMm)
     const messages: ChatMessage[] = [
       { role: 'system', content: system || 'You are a helpful assistant.' }
     ]
@@ -747,7 +798,7 @@ export class LLMNode extends Node {
         messages.push({ role: msg.role, content: msg.content })
       }
     }
-    messages.push({ role: 'user', content: prompt })
+    messages.push({ role: 'user', content: userContent })
 
     const controller = new AbortController()
     this.abortController = controller
@@ -784,7 +835,7 @@ export class LLMNode extends Node {
       // content_blocks 模式下 assistant.content 存完整的 content[] 数组（deepseek 多轮要求原样回传）
       // standard 模式下存 string（原有行为）
       if (this.chatMode) {
-        this.chatHistory.push({ role: 'user', content: prompt })
+        this.chatHistory.push({ role: 'user', content: userContent })
         const assistantContent: string | Array<{ type: string; [k: string]: unknown }> = fetchResp?.rawContentBlocks
           ? fetchResp.rawContentBlocks
           : (content ?? '')

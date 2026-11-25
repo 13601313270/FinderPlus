@@ -20,4 +20,8 @@ export class JsonFileCollectionValue extends FileCollectionValue<JsonFileValue> 
     if (this.items!.length === 0) return '(empty JSON file collection)'
     return `${this.items!.length} JSON files`
   }
+  
+  override clone(): JsonFileCollectionValue {
+    return new JsonFileCollectionValue(this.items?.map(item => item.clone()))
+  }
 }

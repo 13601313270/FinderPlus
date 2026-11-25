@@ -20,4 +20,8 @@ export class HtmlFileCollectionValue extends FileCollectionValue<HtmlFileValue> 
     if (this.items!.length === 0) return '(empty HTML collection)'
     return `${this.items!.length} HTML files`
   }
+  
+  override clone(): HtmlFileCollectionValue {
+    return new HtmlFileCollectionValue(this.items?.map(item => item.clone()))
+  }
 }

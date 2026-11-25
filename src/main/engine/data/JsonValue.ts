@@ -49,4 +49,8 @@ export class JsonValue extends Value {
     }
     return JSON.stringify(this.value)
   }
+
+  override clone(): JsonValue {
+    return new JsonValue(JSON.parse(JSON.stringify(this.value)))
+  }
 }

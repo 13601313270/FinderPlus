@@ -20,4 +20,8 @@ export class TxtFileCollectionValue extends FileCollectionValue<TxtFileValue> {
     if (this.items!.length === 0) return '(empty text collection)'
     return `${this.items!.length} text files`
   }
+  
+  override clone(): TxtFileCollectionValue {
+    return new TxtFileCollectionValue(this.items?.map(item => item.clone()))
+  }
 }

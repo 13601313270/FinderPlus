@@ -15,4 +15,8 @@ export class StringValue extends Value {
   override get displayLabel(): string {
     return this.isNull ? '(null)' : this.value ?? ''
   }
+  
+  override clone(): StringValue {
+    return new StringValue(this.value)
+  }
 }

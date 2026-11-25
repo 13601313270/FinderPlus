@@ -145,25 +145,41 @@ onMounted(() => {
   refreshLocalModelStatus()
   localModelRefreshTimer = setInterval(refreshLocalModelStatus, 3000)
 
-  // —— 全局监听飞书卡片按钮点击 → 根据 nodeId 路由到对应 HumanReviewNode ——
+  // —— 全局监听飞书卡片按钮点击 → 根据 nodeId 路由到对应节点 ——
   // @ts-ignore
   window.feishuApi?.onCardAction?.((payload) => {
     const nodeId = payload.value.nodeId
     if (!nodeId || typeof nodeId !== 'string') return
     const node = workspaceScene.getNode(nodeId)
-    if (!node || node.type !== 'human-review') return
+    if (!node) return
     const action = payload.value.action
-    // 动态 import 避免顶层循环依赖
-    import('../../main/nodePlugin/HumanReviewNode/node').then(({ HumanReviewNode }) => {
-      if (!(node instanceof HumanReviewNode)) return
-      if (action === 'approve') {
-        node.approve()
-      } else if (action === 'reject') {
-        // 拒绝时从表单 form_value 里取理由（用户在卡片 input 里填的）
-        const reason = (payload.formValue?.reject_reason as string) ?? ''
-        node.reject(reason)
-      }
-    })
+    if (!action || typeof action !== 'string') return
+
+    if (node.type === 'human-review') {
+      // 动态 import 避免顶层循环依赖
+      import('../../main/nodePlugin/HumanReviewNode/node').then(({ HumanReviewNode }) => {
+        if (!(node instanceof HumanReviewNode)) return
+        if (action === 'approve') {
+          node.approve()
+        } else if (action === 'reject') {
+          // 拒绝时从表单 form_value 里取理由（用户在卡片 input 里填的）
+          const reason = (payload.formValue?.reject_reason as string) ?? ''
+          node.reject(reason)
+        }
+      })
+    } else if (node.type === 'human-picker') {
+      import('../../main/nodePlugin/HumanPickerNode/node').then(({ HumanPickerNode }) => {
+        if (!(node instanceof HumanPickerNode)) return
+        if (action === 'pick') {
+          // select_static 在 form_value 里回传选中项的 value（字符串形式的 index）
+          const rawIndex = payload.formValue?.pick_index
+          const index = typeof rawIndex === 'string' ? parseInt(rawIndex, 10) : Number(rawIndex)
+          if (!Number.isNaN(index) && index >= 0) {
+            node.selectItem(index)
+          }
+        }
+      })
+    }
   })
 })
 

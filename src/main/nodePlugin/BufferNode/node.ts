@@ -33,7 +33,7 @@ export type BufferKind =
   | 'jsonfilecollection' | 'pdffilecollection' | 'videocollection' | 'audiocollection'
 
 /** kind → Value 子类（输入 accepts 与输出 valueClass 共用这一处真相） */
-const KIND_CLASSES: Record<BufferKind, { readonly VALUE_NAME: string; prototype: Value; new (...args: any[]): Value }> = {
+const KIND_CLASSES: Record<BufferKind, { readonly VALUE_NAME: string; prototype: Value; new(...args: any[]): Value }> = {
   number: NumberValue,
   string: StringValue,
   bool: BoolValue,
@@ -199,20 +199,26 @@ export abstract class BufferNode extends Node {
    * 上游推值进队列 ≠ 输出应该跟着变（输出是用户点"出"才取的），所以没有 dirty 语义。
    */
   _onInputPortChanged(ports: InputPort[], source: InputPortChangeSource): void {
+    debugger
     this.inputPortReceiveValue(ports, source)
   }
 
   inputPortReceiveValue(_ports: InputPort[], _source: InputPortChangeSource): void {
-    const [value] = this.inputPort.value
-    if (value === undefined) {
-      // 上游断开 / 清空：允许同一个值再次送进来时重新入缓冲区
-      this.lastEnqueued = undefined
-      return
+    if (_source === 'receive') {
+      const [value] = this.inputPort.value
+      debugger
+      if (value === undefined) {
+        // 上游断开 / 清空：允许同一个值再次送进来时重新入缓冲区
+        this.lastEnqueued = undefined
+        return
+      }
+      debugger
+      if (value === this.lastEnqueued) return
+      debugger
+      this.lastEnqueued = value
+      this.items.push(value)
+      this.notifyChanged()
     }
-    if (value === this.lastEnqueued) return
-    this.lastEnqueued = value
-    this.items.push(value)
-    this.notifyChanged()
   }
 
   // —— 端口构建 ——

@@ -61,6 +61,10 @@ export class MultiModalValue extends Value {
       .filter((p): p is { type: 'image'; file: File } => p.type === 'image')
       .map(p => p.file)
   }
+  
+  override clone(): MultiModalValue {
+    return new MultiModalValue(this.parts.map(p => ({ ...p })))
+  }
 }
 
 /** djb2 哈希：轻量、冲突率低，适合做内容指纹 */

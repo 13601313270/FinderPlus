@@ -15,4 +15,8 @@ export class NumberValue extends Value {
   override get displayLabel(): string {
     return this.isNull ? '(null)' : String(this.value)
   }
+
+  override clone(): NumberValue {
+    return new NumberValue(this.value)
+  }
 }

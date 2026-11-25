@@ -93,4 +93,6 @@ export abstract class Value {
   constructor(isNull: boolean) {
     this.isNull = isNull
   }
+
+  abstract clone(): Value
 }

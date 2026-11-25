@@ -7,6 +7,8 @@ import {
   ALL_COLLECTION_KINDS,
   COLLECTION_KIND_LABELS
 } from './node'
+import { useFeishuBots } from '@renderer/composables/useFeishuBots'
+import { useFeishuPersons } from '@renderer/composables/useFeishuPersons'
 
 const props = defineProps<{ nodeId: string }>()
 
@@ -15,12 +17,23 @@ const pickerNode = computed(() => {
   return node instanceof HumanPickerNode ? node : undefined
 })
 
+// —— 集合类型 ——
 const kind = ref<CollectionKind>('stringcollection')
+
+// —— 飞书推送配置 ——
+const { bots } = useFeishuBots()
+const { persons } = useFeishuPersons()
+const feishuEnabled = ref(false)
+const feishuPersonId = ref('')
+const feishuBotId = ref('')
 
 let offChanged: (() => void) | undefined
 
 function syncFromEngine(): void {
   kind.value = pickerNode.value?.kind ?? 'stringcollection'
+  feishuEnabled.value = pickerNode.value?.getFeishuEnabled() ?? false
+  feishuPersonId.value = pickerNode.value?.getFeishuPersonId() ?? ''
+  feishuBotId.value = pickerNode.value?.getFeishuBotId() ?? ''
 }
 
 onMounted(() => {
@@ -44,6 +57,20 @@ function onKindChange(e: Event): void {
   pickerNode.value?.setKind((e.target as HTMLSelectElement).value as CollectionKind)
 }
 
+// —— 飞书推送配置 ——
+
+function onFeishuEnabledToggle(e: Event): void {
+  pickerNode.value?.setFeishuEnabled((e.target as HTMLInputElement).checked)
+}
+
+function onFeishuPersonIdChange(e: Event): void {
+  pickerNode.value?.setFeishuPersonId((e.target as HTMLSelectElement).value)
+}
+
+function onFeishuBotIdChange(e: Event): void {
+  pickerNode.value?.setFeishuBotId((e.target as HTMLSelectElement).value)
+}
+
 const KINDS = computed(() => [...ALL_COLLECTION_KINDS])
 </script>
 
@@ -63,6 +90,35 @@ const KINDS = computed(() => [...ALL_COLLECTION_KINDS])
       <div class="picker-detail__hint">
         <strong>元素输出：</strong>{{ pickerNode?.displayItemKind ?? '—' }}
       </div>
+    </section>
+
+    <!-- 飞书推送配置 -->
+    <section class="picker-detail__section picker-detail__feishu">
+      <header class="picker-detail__header">
+        <span class="picker-detail__title">飞书推送</span>
+        <label class="picker-detail__feishu-switch">
+          <input type="checkbox" :checked="feishuEnabled" @change="onFeishuEnabledToggle" />
+          <span>启用</span>
+        </label>
+      </header>
+      <template v-if="feishuEnabled">
+        <div class="picker-detail__row">
+          <span class="picker-detail__row-label">联系人</span>
+          <select class="picker-detail__select" :value="feishuPersonId"
+            :disabled="!pickerNode" @change="onFeishuPersonIdChange">
+            <option value="">-- 请先在设置里添加联系人 --</option>
+            <option v-for="p in persons" :key="p.id" :value="p.id">{{ p.name }}</option>
+          </select>
+        </div>
+        <div class="picker-detail__row">
+          <span class="picker-detail__row-label">飞书机器人</span>
+          <select class="picker-detail__select" :value="feishuBotId"
+            :disabled="!pickerNode" @change="onFeishuBotIdChange">
+            <option value="" disabled>-- 请先在设置里添加机器人 --</option>
+            <option v-for="b in bots" :key="b.id" :value="b.id">{{ b.name }}</option>
+          </select>
+        </div>
+      </template>
     </section>
 
     <p class="picker-detail__tip">

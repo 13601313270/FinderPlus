@@ -30,6 +30,9 @@ import type { Value } from '../../engine/data/Value'
 
 const NODE_HEIGHT = 220
 
+/** 飞书推送超时再次提醒的间隔（毫秒）：5 分钟 */
+const REMINDER_DELAY = 5 * 60 * 1000
+
 // —— CollectionKind 枚举（与 LoopNode 共用同一套） ——
 
 /** HumanPickerNode DetailPanel 可配置的 CollectionValue 类型 */
@@ -147,6 +150,23 @@ export class HumanPickerNode extends Node {
   /** 当前正在挑选的集合；undefined 表示队列为空 */
   private current: CollectionValue<Value> | undefined
 
+  // —— 飞书推送配置 ——
+
+  /** 是否启用飞书推送 */
+  private feishuEnabled = false
+
+  /** 全局飞书联系人 id（引用 SettingsDialog 里的飞书联系人列表） */
+  private feishuPersonId = ''
+
+  /** 全局机器人 id（联系人不再绑 botId，节点自己选发送管道） */
+  private feishuBotId = ''
+
+  /** 最后一张飞书选择卡片的状态（发完后存，selectItem 后用来更新卡片为已处理状态） */
+  private _feishuCardState: { messageId: string; appId: string; appSecret: string; originalTitle: string } | undefined
+
+  /** 5 分钟超时再提醒的定时器；undefined 表示没有待触发的提醒 */
+  private reminderTimer: ReturnType<typeof setTimeout> | undefined
+
   constructor(id: string) {
     super(id)
     // 一次性建好端口（跟 LoopNode 同构）
@@ -198,11 +218,23 @@ export class HumanPickerNode extends Node {
     this._kind = kind
     this.queue.length = 0
     this.current = undefined
+    this.clearReminder()
     this.rebuildAllDynamicPorts()
     this.notifyChanged()
     // 端口重建后可能没有边了 → completeRun 让节点稳定
     this.completeRun()
   }
+
+  // —— 飞书推送配置 getter/setter ——
+
+  getFeishuEnabled(): boolean { return this.feishuEnabled }
+  setFeishuEnabled(v: boolean): void { this.feishuEnabled = v; this.notifyChanged() }
+
+  getFeishuPersonId(): string { return this.feishuPersonId }
+  setFeishuPersonId(v: string): void { this.feishuPersonId = v.trim(); this.notifyChanged() }
+
+  getFeishuBotId(): string { return this.feishuBotId }
+  setFeishuBotId(v: string): void { this.feishuBotId = v.trim(); this.notifyChanged() }
 
   /** 移除旧端口 → 按当前 kind 建新的 */
   private rebuildAllDynamicPorts(): void {
@@ -264,8 +296,26 @@ export class HumanPickerNode extends Node {
     }
 
     const col = value as CollectionValue<Value>
-    if (this.current === undefined) {
+    const wasEmpty = this.current === undefined
+    if (wasEmpty) {
       this.current = col
+      // 首次有待选集合 → 启动 5 分钟超时再提醒 + 发飞书推送
+      this.scheduleReminder()
+      const label = col.displayLabel || '待选择集合'
+      const w = window as unknown as {
+        notificationApi?: { show: (t: string, b?: string, m?: Record<string, unknown>) => Promise<unknown> }
+        getCurrentCanvasId?: () => string
+      }
+      if (w.notificationApi) {
+        const canvasId = w.getCurrentCanvasId?.()
+        w.notificationApi.show('人工选择待处理', label, {
+          ...(canvasId ? { canvasId } : {}),
+          nodeId: this.id
+        }).catch(() => { /* noop */ })
+      }
+      if (this.feishuEnabled && this.feishuPersonId) {
+        void this.sendFeishuAsync(col, `人工选择待处理：${label}`).catch(() => { /* noop */ })
+      }
     } else {
       this.queue.push(col)
     }
@@ -279,13 +329,266 @@ export class HumanPickerNode extends Node {
     if (!items) return
     if (index < 0 || index >= items.length) return
 
-    this.selectionOutput.commit(items[index], { force: true })
+    const picked = items[index]
+    debugger
+    this.selectionOutput.commit(picked.clone(), { force: true })
+    // 更新飞书卡片为已处理状态
+    this._updateFeishuCard(index, picked.displayLabel || picked.constructor.name)
+    this.advance()
+  }
+
+  /** 选完一项后：弹出 current，爆下一个 → 如果还有下一个自动发飞书卡片 + 重启超时提醒 */
+  private advance(): void {
     this.current = this.queue.shift()
+    if (this.current !== undefined) {
+      // 还有下一个 → 重启超时提醒 + 自动发飞书卡片
+      this.clearReminder()
+      this.scheduleReminder()
+      const label = this.current.displayLabel || '待选择集合'
+      if (this.feishuEnabled && this.feishuPersonId) {
+        void this.sendFeishuAsync(this.current, `人工选择待处理：${label}`).catch(() => { /* noop */ })
+      }
+    } else {
+      this.clearReminder()
+    }
     this.notifyChanged()
     if (this.current === undefined) {
       // 队列空了 → stable
       this.completeRun()
     }
+  }
+
+  // —— 超时再提醒 ——
+
+  /** 安排 5 分钟后再次发提醒；已有定时器则先清掉再重排 */
+  private scheduleReminder(): void {
+    this.clearReminder()
+    this.reminderTimer = setTimeout(() => {
+      // 触发时 current 可能已被选完，双重检查
+      if (this.current === undefined) return
+      const label = this.current.displayLabel || '待选择集合'
+      const w = window as unknown as {
+        notificationApi?: { show: (t: string, b?: string, m?: Record<string, unknown>) => Promise<unknown> }
+      }
+      if (w.notificationApi) {
+        w.notificationApi.show('人工选择待处理（已超时）', label, { nodeId: this.id }).catch(() => { /* noop */ })
+      }
+      if (this.feishuEnabled && this.feishuPersonId) {
+        void this.sendFeishuAsync(this.current, `人工选择已超时 5 分钟：${label}`).catch(() => { /* noop */ })
+      }
+      this.reminderTimer = undefined
+    }, REMINDER_DELAY)
+  }
+
+  /** 清除待触发的提醒定时器 */
+  private clearReminder(): void {
+    if (this.reminderTimer !== undefined) {
+      clearTimeout(this.reminderTimer)
+      this.reminderTimer = undefined
+    }
+  }
+
+  /**
+   * 飞书异步推送——发 N 选 1 卡片（interactive）。
+   * 卡片用 select_static 下拉选择器列出所有候选，用户选完点确认按钮提交。
+   * 按钮 value 带 { action: 'pick', nodeId }，form_value 里带 pick_index（字符串形式的 index）。
+   *
+   * 图片类集合：逐张 uploadImage 拿 image_key → markdown + img element 展示
+   * 文件类集合：卡片里只显示文件名
+   * 其他类型：displayLabel 直接进 markdown
+   */
+  private async sendFeishuAsync(col: CollectionValue<Value>, textLabel: string): Promise<void> {
+    if (!this.feishuEnabled || !this.feishuPersonId) return
+
+    const w = window as unknown as {
+      notificationApi?: { show: (t: string, b?: string, m?: Record<string, unknown>) => Promise<unknown> }
+    }
+
+    if (!this.feishuBotId) {
+      w.notificationApi?.show('飞书推送失败', '请先在人工选择节点配置里选择飞书机器人')
+      return
+    }
+
+    const person = window.feishuApi?.resolvePerson(this.feishuPersonId)
+    if (!person) {
+      w.notificationApi?.show('飞书推送失败', '联系人已删除或配置无效')
+      return
+    }
+    if (!person.enabled) return
+
+    const creds = window.feishuApi?.resolveBotCredentials(this.feishuBotId)
+    if (!creds) {
+      w.notificationApi?.show('飞书推送失败', '机器人凭证已删除或无效')
+      return
+    }
+
+    try {
+      // —— 确保 WS 长连接已建立（收 card.action.trigger 按钮回调需要）——
+      // @ts-ignore
+      await window.feishuApi.start({ appId: creds.appId, appSecret: creds.appSecret }).catch(() => {
+        // WS 连接失败不阻塞发卡——REST 发消息不依赖 WS，只是收不到按钮回调
+      })
+
+      const items = col.items ?? []
+      const imageKeys: string[] = []
+      let descriptionBody = textLabel
+
+      // —— 图片集合：逐张上传拿 image_key ——
+      if (this._kind === 'imgfilecollection') {
+        if (items.length === 0) {
+          descriptionBody = `${textLabel}\n\n_(空图片集合)_`
+        } else {
+          for (const item of items) {
+            const img = item as { file?: File }
+            if (!img.file) continue
+            const buffer = await img.file.arrayBuffer()
+            // @ts-ignore
+            const uploadRes = await window.feishuApi?.uploadImage({
+              appId: creds.appId,
+              appSecret: creds.appSecret,
+              fileName: img.file.name || 'image.png',
+              buffer
+            })
+            if (!uploadRes?.ok) {
+              w.notificationApi?.show('飞书推送失败', uploadRes?.error || '图片上传失败')
+              return
+            }
+            imageKeys.push(uploadRes.imageKey)
+          }
+          descriptionBody = `${textLabel}\n\n**图片**: \`${items.length} 张\``
+        }
+      } else {
+        // 其他集合：在 description 里简单列出前几个候选名称 + 总数
+        if (items.length === 0) {
+          descriptionBody = `${textLabel}\n\n_(空集合)_`
+        } else {
+          const previewItems = items.slice(0, 5).map((it, i) => `${i + 1}. ${it.displayLabel || it.constructor.name}`).join('\n')
+          const more = items.length > 5 ? `\n\n…还有 ${items.length - 5} 项` : ''
+          const snippet = (previewItems + more).length > 800 ? (previewItems + more).slice(0, 800) + '\n…(已截断)' : (previewItems + more)
+          descriptionBody = `${textLabel}\n\n**候选列表**（共 ${items.length} 项）:\n\n${snippet}`
+        }
+      }
+
+      // —— 拼 select_static 的 options ——
+      const options = items.map((it, i) => ({
+        text: { tag: 'plain_text' as const, content: `${i + 1}. ${it.displayLabel || it.constructor.name}` },
+        value: String(i)
+      }))
+
+      // —— 拼飞书卡片 JSON（Card JSON 2.0）——
+      const card = {
+        schema: '2.0',
+        config: { wide_screen_mode: true, enable_forward: false },
+        header: {
+          title: { tag: 'plain_text', content: textLabel.length > 30 ? textLabel.slice(0, 30) + '…' : textLabel },
+          template: 'blue'
+        },
+        body: {
+          elements: [
+            { tag: 'markdown', content: descriptionBody },
+            ...imageKeys.map(key => ({ tag: 'img', img_key: key, alt: { tag: 'plain_text', content: '' } })),
+            { tag: 'hr' },
+            // select_static 下拉选择器 + 确认按钮
+            {
+              tag: 'form',
+              name: 'pick_form',
+              direction: 'vertical' as const,
+              elements: [
+                {
+                  tag: 'select_static',
+                  name: 'pick_index',
+                  placeholder: { tag: 'plain_text', content: items.length > 0 ? '请选择一个候选' : '(无候选)' },
+                  initial_option: options.length > 0 ? options[0].value : undefined,
+                  options: options.length > 0 ? options : [{ text: { tag: 'plain_text' as const, content: '(无候选)' }, value: '-1' }]
+                },
+                {
+                  tag: 'button',
+                  name: 'btn_pick_submit',
+                  text: { tag: 'plain_text', content: '✅ 确认选择' },
+                  type: 'primary',
+                  form_action_type: 'submit' as const,
+                  behaviors: [{
+                    type: 'callback' as const,
+                    value: { action: 'pick', nodeId: this.id }
+                  }]
+                }
+              ]
+            }
+          ]
+        }
+      }
+
+      // @ts-ignore
+      const sendRes = await window.feishuApi?.send({
+        appId: creds.appId,
+        appSecret: creds.appSecret,
+        receiveId: person.receiveId,
+        receiveIdType: person.receiveIdType,
+        msgType: 'interactive',
+        cardJson: JSON.stringify(card)
+      })
+      if (sendRes && !sendRes.ok) {
+        w.notificationApi?.show('飞书推送失败', sendRes.error || '未知错误')
+        return
+      }
+
+      // —— 存卡片状态（selectItem 后用来更新卡片为已处理状态）——
+      if (sendRes?.messageId) {
+        this._feishuCardState = {
+          messageId: sendRes.messageId,
+          appId: creds.appId,
+          appSecret: creds.appSecret,
+          originalTitle: textLabel
+        }
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err)
+      w.notificationApi?.show('飞书推送失败', msg)
+    }
+  }
+
+  /**
+   * 把飞书选择卡片更新成已处理状态（无按钮、显示选中结果）。
+   * 仅当发卡片时存了 messageId + creds 才执行；不执行也不影响正常流程。
+   */
+  private _updateFeishuCard(index: number, pickedLabel: string): void {
+    const state = this._feishuCardState
+    if (!state) return
+    // 异步更新，不阻塞 Canvas 主流程
+    void (async () => {
+      const processedCard = {
+        schema: '2.0',
+        header: {
+          title: { tag: 'plain_text', content: '✅ 人工选择已完成' },
+          template: 'green'
+        },
+        body: {
+          elements: [
+            {
+              tag: 'markdown',
+              content: `**结果**: ✅ 已选择第 ${index + 1} 项\n\n**选中内容**: \`${pickedLabel}\`\n\n${state.originalTitle}`
+            }
+          ]
+        }
+      }
+      try {
+        // @ts-ignore
+        const res = await window.feishuApi?.update({
+          appId: state.appId,
+          appSecret: state.appSecret,
+          messageId: state.messageId,
+          msgType: 'interactive',
+          content: JSON.stringify(processedCard)
+        })
+        if (res && !res.ok) {
+          console.warn('[HumanPickerNode] 更新飞书卡片失败:', res.error)
+        }
+      } catch (err) {
+        console.warn('[HumanPickerNode] 更新飞书卡片异常:', err)
+      }
+    })()
+    // 更新完清掉状态，避免重复更新
+    this._feishuCardState = undefined
   }
 
   // —— 持久化 ——
@@ -295,6 +598,9 @@ export class HumanPickerNode extends Node {
       ...super.getSaveDataByState(),
       kind: this._kind,
       box: [...this.box],
+      feishuEnabled: this.feishuEnabled,
+      feishuPersonId: this.feishuPersonId,
+      feishuBotId: this.feishuBotId
     }
   }
 
@@ -317,6 +623,11 @@ export class HumanPickerNode extends Node {
     if (Array.isArray(box) && box.length === 2 && typeof box[0] === 'number' && typeof box[1] === 'number') {
       this.setBox(box[0], box[1])
     }
+
+    // 恢复飞书推送配置
+    if (typeof state.feishuEnabled === 'boolean') this.feishuEnabled = state.feishuEnabled
+    if (typeof state.feishuPersonId === 'string') this.feishuPersonId = state.feishuPersonId.trim()
+    if (typeof state.feishuBotId === 'string') this.feishuBotId = state.feishuBotId.trim()
     // 运行态不持久化——队列由上游重新 commit 时自动重建
   }
 }

@@ -20,4 +20,8 @@ export class JsonCollectionValue extends CollectionValue<JsonValue> {
     if (this.items!.length === 0) return '(empty json collection)'
     return `${this.items!.length} json values`
   }
+  
+  override clone(): JsonCollectionValue {
+    return new JsonCollectionValue(this.items?.map(item => item.clone()))
+  }
 }

@@ -33,4 +33,8 @@ export class FileValue extends Value {
   override get displayLabel(): string {
     return this.isNull ? '(null)' : this.file?.name ?? '(null)'
   }
+
+  override clone(): FileValue {
+    return new FileValue(this.file, this.fingerprint)
+  }
 }

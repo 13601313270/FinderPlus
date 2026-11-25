@@ -20,4 +20,8 @@ export class VideoFileCollectionValue extends FileCollectionValue<VideoFileValue
     if (this.items!.length === 0) return '(empty video collection)'
     return `${this.items!.length} videos`
   }
+
+  override clone(): VideoFileCollectionValue {
+    return new VideoFileCollectionValue(this.items?.map(item => item.clone()))
+  }
 }

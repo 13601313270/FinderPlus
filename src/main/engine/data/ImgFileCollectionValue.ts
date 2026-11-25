@@ -23,4 +23,8 @@ export class ImgFileCollectionValue extends FileCollectionValue<ImgFileValue> {
     if (this.items!.length === 0) return '(empty image collection)'
     return `${this.items!.length} images`
   }
+
+  override clone(): ImgFileCollectionValue {
+    return new ImgFileCollectionValue(this.items?.map(item => item.clone()))
+  }
 }

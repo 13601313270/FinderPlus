@@ -23,4 +23,8 @@ export class MixFileCollectionValue extends FileCollectionValue<FileValue> {
     if (this.items!.length === 0) return '(empty image collection)'
     return `${this.items!.length} images`
   }
+  
+  override clone(): MixFileCollectionValue {
+    return new MixFileCollectionValue(this.items?.map(item => item.clone()))
+  }
 }

@@ -20,4 +20,8 @@ export class BoolCollectionValue extends CollectionValue<BoolValue> {
     if (this.items!.length === 0) return '(empty bool collection)'
     return `${this.items!.length} booleans`
   }
+  
+  override clone(): BoolCollectionValue {
+    return new BoolCollectionValue(this.items?.map(item => item.clone()))
+  }
 }

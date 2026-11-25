@@ -20,4 +20,8 @@ export class PdfFileCollectionValue extends FileCollectionValue<PdfFileValue> {
     if (this.items!.length === 0) return '(empty PDF collection)'
     return `${this.items!.length} PDFs`
   }
+  
+  override clone(): PdfFileCollectionValue {
+    return new PdfFileCollectionValue(this.items?.map(item => item.clone()))
+  }
 }

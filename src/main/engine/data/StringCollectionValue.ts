@@ -20,4 +20,8 @@ export class StringCollectionValue extends CollectionValue<StringValue> {
     if (this.items!.length === 0) return '(empty string collection)'
     return `${this.items!.length} strings`
   }
+
+  override clone(): StringCollectionValue {
+    return new StringCollectionValue(this.items?.map(item => item.clone()))
+  }
 }

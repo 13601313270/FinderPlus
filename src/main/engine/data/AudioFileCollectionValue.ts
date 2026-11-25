@@ -23,4 +23,8 @@ export class AudioFileCollectionValue extends FileCollectionValue<AudioFileValue
     if (this.items!.length === 0) return '(empty audio collection)'
     return `${this.items!.length} audio files`
   }
+
+  override clone(): AudioFileCollectionValue {
+    return new AudioFileCollectionValue(this.items?.map(item => item.clone()))
+  }
 }

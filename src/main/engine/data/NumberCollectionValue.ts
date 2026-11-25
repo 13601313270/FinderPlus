@@ -20,4 +20,8 @@ export class NumberCollectionValue extends CollectionValue<NumberValue> {
     if (this.items!.length === 0) return '(empty number collection)'
     return `${this.items!.length} numbers`
   }
+  
+  override clone(): NumberCollectionValue {
+    return new NumberCollectionValue(this.items?.map(item => item.clone()))
+  }
 }

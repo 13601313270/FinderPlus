@@ -15,4 +15,8 @@ export class BoolValue extends Value {
   override get displayLabel(): string {
     return this.isNull ? '(null)' : String(this.value)
   }
+  
+  override clone(): BoolValue {
+    return new BoolValue(this.value)
+  }
 }

@@ -728,6 +728,7 @@ export abstract class Node {
    * 子节点初始化就绪后发来的信息。
    * 比如 FileNode 子类需要更新文件内容。
    */
+  // @ts-ignore
   onChildReady(child: Node): void {
   }
 

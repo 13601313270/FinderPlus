@@ -195,7 +195,7 @@ export class ImgFileNode extends FileNode {
   isPositionAcceptFileDrop(_relativeX: number, _relativeY: number): boolean {
     return false
   }
-  
+
   onFileDrop(_sourcePath: string): void {
     // 本节点不接收文件，不处理
   }

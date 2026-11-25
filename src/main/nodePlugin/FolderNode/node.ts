@@ -211,13 +211,14 @@ export abstract class FolderNode extends Node {
     // 结构变更：child 从顶层集合退出，App 要重算
     this.sceneRef?.notifyChanged()
     this.notifyChanged()
-    this.commitCount()
-
-    if (!this.selectedChildIdValue) {
-      this.selectChild(child.id)
+    if (this.isInitFinish) {
+      this.commitCount()
+      if (!this.selectedChildIdValue) {
+        this.selectChild(child.id)
+      }
+      this.resubscribeAllChildren()
+      this.commitCollection()
     }
-    this.resubscribeAllChildren()
-    this.commitCollection()
   }
 
   /**
@@ -266,14 +267,28 @@ export abstract class FolderNode extends Node {
     this.commitCollection()
   }
 
+  private isInitFinish = false;
+
+  // 初始化的时候，是否所有子节点都ready了。
+  isAllChildrenReady: Set<Node> = new Set()
+
+  onChildReady(child: Node): void {
+    console.log('n.pendingCount---childOk', child)
+    console.log(child);
+    this.isAllChildrenReady.add(child)
+    this.testIsAllChldReadyFinish();
+  }
+
   /** 恢复收尾：按 pendingChildIds 收养（缺 id 跳过），清空暂存 */
   adoptChildren(scene: Scene): void {
+    console.log('n.pendingCount---555')
     for (const id of this.pendingChildIds) {
       const child = scene.getNode(id)
       if (child instanceof FileNode) {
         this.adoptNode(child)
       }
     }
+    console.log('n.pendingCount---666')
     this.pendingChildIds = []
     this.commitCount()
 
@@ -281,8 +296,18 @@ export abstract class FolderNode extends Node {
     const target = wanted ?? this.children[0]
     if (target) this.selectChild(target.id)
     this.pendingSelectedChildId = ''
-    this.resubscribeAllChildren()
-    this.commitCollection()
+    console.log('n.pendingCount---777')
+    console.log('n.pendingCount---888')
+    this.testIsAllChldReadyFinish();
+  }
+
+  // 测试是否所有子节点都ready了。
+  testIsAllChldReadyFinish() {
+    if (this.isAllChildrenReady.size === this.children.length) {
+      this.isInitFinish = true
+      this.resubscribeAllChildren()
+      this.commitCollection()
+    }
   }
 
   /** child 是否在我的祖先链里（即收养它会成环） */
@@ -537,7 +562,11 @@ export abstract class FolderNode extends Node {
     this.childSubs.clear()
     for (const child of this.children) {
       if (this.acceptedFileNodeClasses.some(item => child instanceof item)) {
-        const unsub = child.onChanged(() => this.commitCollection())
+        const unsub = child.onChanged(() => {
+          if (this.isInitFinish) {
+            this.commitCollection()
+          }
+        })
         this.childSubs.add(unsub)
       }
     }

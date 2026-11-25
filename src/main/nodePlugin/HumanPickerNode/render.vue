@@ -2,9 +2,11 @@
 import { onMounted, onUnmounted, ref, shallowRef } from 'vue'
 import { workspaceScene } from '../../engine/graph/SceneRegistry'
 import { HumanPickerNode } from './node'
+import type { Value } from '../../engine/data/Value'
 import { useNodeTitle } from '@renderer/composables/useNodeTitle'
 import { useLocalizedMessages } from '@renderer/composables/useLocalizedMessages'
 import { useNodeDetail } from '@renderer/composables/useNodeDetail'
+import { resolveRenderer } from '@renderer/components/valueRenderers'
 import { messages } from './i18n'
 import NodeHeader from '@renderer/components/NodeHeader.vue'
 import GearIcon from '@renderer/components/icons/GearIcon.vue'
@@ -22,7 +24,8 @@ const nodeTitle = useNodeTitle(() => pickerNode.value, '?')
 const t = useLocalizedMessages(messages)
 
 const hasCurrent = ref(false)
-const itemLabels = ref<string[]>([])
+const candidates = ref<Value[]>([])
+const candidateKinds = ref<string[]>([])
 const pendingCount = ref(0)
 const currentLabel = ref('')
 
@@ -31,7 +34,11 @@ function sync(): void {
   const n = pickerNode.value
   if (!n) return
   hasCurrent.value = n.hasCurrent
-  itemLabels.value = n.candidates.map((c) => c.displayLabel)
+  const list = [...n.candidates]
+  candidates.value = list
+  candidateKinds.value = list.map(
+    (v) => ((v.constructor as unknown) as { VALUE_NAME: string }).VALUE_NAME
+  )
   pendingCount.value = n.pendingCount
   currentLabel.value = n.currentLabel
 }
@@ -77,17 +84,21 @@ function onOpenDetail(): void {
       <!-- 无当前集合 → 占位文案 -->
       <div v-if="!hasCurrent" class="picker__empty">{{ t('awaitingInput') }}</div>
       <!-- 空集合 → 占位文案 -->
-      <div v-else-if="itemLabels.length === 0" class="picker__empty">{{ t('emptyCollection') }}</div>
-      <!-- 有候选 → 单选列表 -->
+      <div v-else-if="candidates.length === 0" class="picker__empty">{{ t('emptyCollection') }}</div>
+      <!-- 有候选 → 每项按 kind 走对应 renderer -->
       <ul v-else class="picker__list">
         <li
-          v-for="(label, i) in itemLabels"
+          v-for="(item, i) in candidates"
           :key="i"
           class="picker__item"
-          :title="label"
+          :title="item.displayLabel"
           @click="onSelect(i)"
         >
-          {{ label }}
+          <component
+            :is="resolveRenderer(candidateKinds[i])"
+            :value="item"
+            context="inline"
+          />
         </li>
       </ul>
       <!-- 队列中还有待处理集合 → 计数提示 -->
@@ -159,18 +170,40 @@ function onOpenDetail(): void {
   }
 
   &__item {
-    padding: 4px 8px;
+    padding: 6px;
     font-size: 13px;
-    font-family: 'Menlo', 'Monaco', 'Courier New', monospace;
     color: @color-text;
     background: #f7f8fa;
     border: 1px solid #e5e8ee;
-    border-radius: 4px;
+    border-radius: 6px;
     cursor: pointer;
     overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
     transition: background 0.12s, border-color 0.12s;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+
+    /deep/ .v-img__name {
+      /* 图片 renderer 的文件名：从白色改成深色，因为现在在浅色卡片上 */
+      color: #6b7280;
+      font-size: 10px;
+    }
+
+    /deep/ .v-img__thumb {
+      height: 48px;
+      object-fit: cover;
+    }
+
+    /deep/ audio {
+      width: 100%;
+      height: 28px;
+    }
+
+    /deep/ pre {
+      font-size: 11px;
+      max-height: 80px;
+      overflow-y: auto;
+    }
 
     &:hover {
       background: #eef2ff;

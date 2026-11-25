@@ -1,4 +1,4 @@
-import { bytesToBase64 } from '../../engine/data/base64'
+import { base64ToBytes, bytesToBase64 } from '../../engine/data/base64'
 import { djb2 } from '../../engine/data/hash'
 import { TxtFileValue } from '../../engine/data/TxtFileValue'
 import { StringValue } from '../../engine/data/StringValue'
@@ -108,7 +108,7 @@ export class TxtFileNode extends FileNode {
       // 落盘成功 → 写回 fileName（可能是新创建的）+ 改内存 + commit 端口
       this.fileNameValue = result.fileName
       this.fileSizeValue = result.size
-      this.setContent(text)
+      this.setContentByText(text)
       void this.commitPath()
       this.notifyChanged()
       this.completeRun();
@@ -126,8 +126,9 @@ export class TxtFileNode extends FileNode {
     if (this.fileName && !this.contentValue) {
       try {
         // @ts-ignore — 只在 renderer 里执行，window.fileApi 一定存在
-        const text = await window.fileApi.readText(this.fileName)
-        this.setContent(text)
+        const b64 = await window.fileApi.readBinary(this.fileName)
+        const text = new TextDecoder().decode(base64ToBytes(b64))
+        this.setContentByText(text)
       } catch (err) {
         // 文件可能已被用户删了，静默忽略——节点本身正常展示
         console.warn('[TxtFileNode] 启动时读文件失败：', this.fileName, err)
@@ -135,16 +136,9 @@ export class TxtFileNode extends FileNode {
     }
   }
 
-  /** 文件被输入端口替换后：重读新文件内容并 commit 端口 */
-  override async reloadFileContent(): Promise<void> {
-    if (!this.fileName) return
-    try {
-      // @ts-ignore — 只在 renderer 里执行，window.fileApi 一定存在
-      const text = await window.fileApi.readText(this.fileName)
-      this.setContent(text)
-    } catch (err) {
-      console.warn('[TxtFileNode] 读取替换后的文件失败：', this.fileName, err)
-    }
+  public setContent(base64: string) {
+    const text = new TextDecoder().decode(base64ToBytes(base64))
+    this.setContentByText(text)
   }
 
   /** 节点对外暴露的文本内容 */
@@ -156,7 +150,7 @@ export class TxtFileNode extends FileNode {
    * 写入内容并 commit 两个输出端口。
    * 内部方法，由 applyContent / onReady / reloadFileContent 调用。
    */
-  private setContent(text: string): void {
+  private setContentByText(text: string): void {
     if (text === this.contentValue) return
     this.contentValue = text
     this.contentOutput.commit(new StringValue(text))

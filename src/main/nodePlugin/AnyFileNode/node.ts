@@ -61,19 +61,9 @@ export class AnyFileNode extends FileNode {
     this.setBox(180, 122)
   }
 
-  /**
-   * 读取画布目录下的文件并 commit fileOutput。
-   * 挂载时（持久化恢复 / 拖拽进来）和文件被输入端口替换后都走这里。
-   */
-  override async reloadFileContent(): Promise<void> {
-    if (!this.fileName) return
-    try {
-      // @ts-ignore — 只在 renderer 里执行，window.fileApi 一定存在
-      const base64 = await window.fileApi.readBinary(this.fileName)
-      this.fileOutput.commit(await buildFileValue(this.fileName, base64))
-    } catch (err) {
-      // 文件可能已被用户删了，静默忽略
-      console.warn('[AnyFileNode] 读取文件失败：', this.fileName, err)
-    }
+  setContent(base64: string) {
+    buildFileValue(this.fileName, base64).then(fileValue => {
+      this.fileOutput.commit(fileValue)
+    })
   }
 }

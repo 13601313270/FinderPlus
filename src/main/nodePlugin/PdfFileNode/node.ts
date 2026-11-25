@@ -41,21 +41,6 @@ export class PdfFileNode extends FileNode {
     this.setBox(DEFAULT_PREVIEW_WIDTH, 0)
   }
 
-  /** 文件被输入端口替换后：重读新 PDF 二进制并 commit fileOutput */
-  override async reloadFileContent(): Promise<void> {
-    if (!this.fileName) return
-    try {
-      // @ts-ignore — 只在 renderer 里执行，window.fileApi 一定存在
-      const base64 = await window.fileApi.readBinary(this.fileName)
-      this.setContent(base64)
-      // 换了文件，旧页面尺寸作废；新尺寸由 render.vue 的 pdfjs 加载回写
-      this.pageWidthValue = 0
-      this.pageHeightValue = 0
-    } catch (err) {
-      console.warn('[PdfFileNode] 读取替换后的文件失败：', this.fileName, err)
-    }
-  }
-
   /**
    * 写入 PDF 二进制内容并 commit fileOutput。
    * 由 FileNode 基类的 reloadFileContent 调用；渲染层无需再调。
@@ -71,6 +56,9 @@ export class PdfFileNode extends FileNode {
     const file = new File([ab], this.fileName, { type: 'application/pdf' })
     const hash = djb2(base64)
     this.fileOutput.commit(new this.fileValueClass(file, hash))
+    // 换了文件，旧页面尺寸作废；新尺寸由 render.vue 的 pdfjs 加载回写
+    this.pageWidthValue = 0
+    this.pageHeightValue = 0
   }
 
   /** 渲染层获取最新 PDF ArrayBuffer，直接喂给 pdfjs；null 表示尚未加载 */

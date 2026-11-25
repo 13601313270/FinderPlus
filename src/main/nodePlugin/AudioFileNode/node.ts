@@ -103,16 +103,6 @@ export class AudioFileNode extends FileNode {
     }
   }
 
-  /** 文件被替换后：重读二进制 → setContent 会重建 Audio + commit 端口 */
-  override async reloadFileContent(): Promise<void> {
-    if (!this.fileName) return
-    try {
-      // @ts-ignore
-      const base64 = await window.fileApi.readBinary(this.fileName)
-      this.setContent(base64)
-    } catch { /* 文件可能已被删，静默忽略 */ }
-  }
-
   /**
    * 写入音频二进制：commit 端口 → 重建 Audio 播放引擎 → 异步解码时长。
    */

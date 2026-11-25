@@ -289,7 +289,23 @@ export abstract class FileNode extends Node {
    * 新文件已落到磁盘后，子类重读内容并 commit 自己的业务端口。
    * 基类默认什么都不做，需要重读内容的子类（txt / 图片 / 通用文件）override。
    */
-  async reloadFileContent(): Promise<void> { }
+  // async reloadFileContent(): Promise<void> { }
+  async reloadFileContent(): Promise<void> {
+    if (!this.fileName) return
+    try {
+      const base64 = await window.fileApi.readBinary(this.fileName)
+      this.setContent(base64)
+      setTimeout(() => {
+        if (this.containerNode) {
+          this.containerNode.onChildReady(this)
+        }
+      }, 0)
+    } catch (err) {
+      console.warn('[TxtFileNode] 读取替换后的文件失败：', this.fileName, err)
+    }
+  }
+
+  abstract setContent(base64: string): void;
 
   /**
    * 画布启动就绪时：注册文件系统变化监听。

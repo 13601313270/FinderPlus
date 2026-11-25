@@ -92,18 +92,6 @@ export class VideoFileNode extends FileNode {
     }
   }
 
-  /** 文件被替换后：重读二进制并 commit fileOutput */
-  override async reloadFileContent(): Promise<void> {
-    if (!this.fileName) return
-    try {
-      // @ts-ignore
-      const base64 = await window.fileApi.readBinary(this.fileName)
-      this.setContent(base64)
-    } catch (err) {
-      console.warn('[VideoFileNode] 读取替换后的文件失败：', this.fileName, err)
-    }
-  }
-
   /**
    * 写入视频二进制并 commit fileOutput。
    * 时长由 render.vue 在 video loadedmetadata 时通过 commitDuration 回写

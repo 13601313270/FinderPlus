@@ -1,4 +1,4 @@
-import { bytesToBase64 } from '../../engine/data/base64'
+import { base64ToBytes, bytesToBase64 } from '../../engine/data/base64'
 import { djb2 } from '../../engine/data/hash'
 import { HtmlFileValue } from '../../engine/data/HtmlFileValue'
 import { StringValue } from '../../engine/data/StringValue'
@@ -114,7 +114,7 @@ export class HtmlFileNode extends FileNode {
       // 落盘成功 → 写回 fileName（可能是新创建的）+ 改内存 + commit 端口
       this.fileNameValue = result.fileName
       this.fileSizeValue = result.size
-      this.setContent(text)
+      this.setContentByTexy(text)
       void this.commitPath()
       this.notifyChanged()
       this.completeRun();
@@ -140,16 +140,10 @@ export class HtmlFileNode extends FileNode {
   //   }
   // }
 
-  /** 文件被输入端口替换后：重读新文件内容并 commit 端口 */
-  override async reloadFileContent(): Promise<void> {
-    if (!this.fileName) return
-    try {
-      // @ts-ignore — 只在 renderer 里执行，window.fileApi 一定存在
-      const text = await window.fileApi.readText(this.fileName)
-      this.setContent(text)
-    } catch (err) {
-      console.warn('[HtmlFileNode] 读取替换后的文件失败：', this.fileName, err)
-    }
+  public setContent(b64: string) {
+    const bytes = base64ToBytes(b64)
+    const text = new TextDecoder().decode(bytes)
+    this.setContentByTexy(text)
   }
 
   /** 节点对外暴露的 HTML 内容 */
@@ -196,7 +190,7 @@ export class HtmlFileNode extends FileNode {
    * 写入内容并 commit 两个输出端口。
    * 内部方法，由 applyContent / onReady / reloadFileContent 调用。
    */
-  private setContent(text: string): void {
+  private setContentByTexy(text: string): void {
     if (text === this.contentValue) return
     this.contentValue = text
     this.contentOutput.commit(new StringValue(text))

@@ -1,4 +1,4 @@
-import { bytesToBase64 } from '../../engine/data/base64'
+import { base64ToBytes, bytesToBase64 } from '../../engine/data/base64'
 import { djb2 } from '../../engine/data/hash'
 import { JsonFileValue } from '../../engine/data/JsonFileValue'
 import { JsonValue } from '../../engine/data/JsonValue'
@@ -130,9 +130,8 @@ export class JsonFileNode extends FileNode {
     // 补读：有 fileName 但 content 没从 DB 恢复回来时，从磁盘读一次
     if (this.fileName && !this.contentValue) {
       try {
-        // @ts-ignore — 只在 renderer 里执行，window.fileApi 一定存在
-        const text = await window.fileApi.readText(this.fileName)
-        this.setContent(text)
+        const base64 = await window.fileApi.readBinary(this.fileName)
+        this.setContent(base64)
       } catch (err) {
         // 文件可能已被用户删了，静默忽略——节点本身正常展示
         console.warn('[JsonFileNode] 启动时读文件失败：', this.fileName, err)
@@ -140,16 +139,9 @@ export class JsonFileNode extends FileNode {
     }
   }
 
-  /** 文件被输入端口替换后：重读新文件内容并 commit 端口 */
-  override async reloadFileContent(): Promise<void> {
-    if (!this.fileName) return
-    try {
-      // @ts-ignore — 只在 renderer 里执行，window.fileApi 一定存在
-      const text = await window.fileApi.readText(this.fileName)
-      this.setContent(text)
-    } catch (err) {
-      console.warn('[JsonFileNode] 读取替换后的文件失败：', this.fileName, err)
-    }
+  public setContent(base64: string) {
+    const text = new TextDecoder().decode(base64ToBytes(base64))
+    this.setContentByText(text)
   }
 
   /** 节点对外暴露的 JSON 原始文本 */
@@ -199,7 +191,7 @@ export class JsonFileNode extends FileNode {
       // 落盘成功 → 写回 fileName（可能是新创建的）+ 改内存 + commit 端口
       this.fileNameValue = result.fileName
       this.fileSizeValue = result.size
-      this.setContent(text)
+      this.setContentByText(text)
       void this.commitPath()
       this.notifyChanged()
       this.completeRun()
@@ -213,7 +205,7 @@ export class JsonFileNode extends FileNode {
    * 写入内容并 commit 三个输出端口。
    * 内部方法，由 applyContent / onReady / reloadFileContent 调用。
    */
-  private setContent(text: string): void {
+  private setContentByText(text: string): void {
     if (text === this.contentValue) return
     this.contentValue = text
 

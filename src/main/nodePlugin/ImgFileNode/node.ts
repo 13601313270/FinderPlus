@@ -70,26 +70,7 @@ export class ImgFileNode extends FileNode {
   override onReady(): void {
     super.onReady()
     if (this.fileNameValue) {
-      void this.reloadFileContent().then(() => {
-        if (this.containerNode) {
-          this.containerNode.onChildReady(this)
-        }
-      })
-    }
-  }
-
-  /** 文件被输入端口替换后：重读新图片二进制并 commit fileOutput */
-  override async reloadFileContent(): Promise<void> {
-    if (!this.fileName) return
-    try {
-      // @ts-ignore — 只在 renderer 里执行，window.fileApi 一定存在
-      const base64 = await window.fileApi.readBinary(this.fileName)
-      this.setContent(base64)
-      // 换了图，旧像素尺寸作废；新尺寸由 render.vue 的 img load 重新回写
-      this.naturalWidthValue = 0
-      this.naturalHeightValue = 0
-    } catch (err) {
-      console.warn('[ImgFileNode] 读取替换后的文件失败：', this.fileName, err)
+      this.reloadFileContent()
     }
   }
 
@@ -110,6 +91,9 @@ export class ImgFileNode extends FileNode {
     const hash = djb2(base64)
     this.fileOutput.commit(new ImgFileValue(file, hash))
     this.notifyChanged()
+    // 换了图，旧像素尺寸作废；新尺寸由 render.vue 的 img load 重新回写
+    this.naturalWidthValue = 0
+    this.naturalHeightValue = 0
   }
 
   /** 当前图片天然宽度（像素）；0 表示尚未加载 */

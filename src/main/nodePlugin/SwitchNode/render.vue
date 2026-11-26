@@ -141,8 +141,10 @@ const wireDash = computed(() => condition.value === undefined ? '4 4' : '')
     opacity: 0.45;
     transition: opacity 0.15s, background 0.15s;
     z-index: 10;
-    height: 16px;
+    height: 14px;
     min-width: 30px;
+    display: flex;
+    align-items: center;
 
     &--pass {
       top: 11px;

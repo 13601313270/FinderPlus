@@ -20,7 +20,10 @@ import NodeHeader from '@renderer/components/NodeHeader.vue'
  * SVG 里用 animateMotion 驱动小圆点沿路径从左飞到右。
  * ANIMATION_MS 后引擎 clear receivedSet 并重置 triggering=false，SVG 消失。
  */
-const props = defineProps<{ id: string }>()
+const props = defineProps<{
+  id: string
+  isDetailVisible?: boolean
+}>()
 
 const promiseNode = computed(() => {
   const node = workspaceScene.getNode(props.id)
@@ -238,7 +241,7 @@ async function onForceTrigger(): Promise<void> {
           class="node__dot"
           :class="{ 'node__dot--ready': portStates[index] }"
         />
-        <span class="node__row-label">
+        <span v-if="props.isDetailVisible" class="node__row-label">
           {{ portStates[index] ? '✓' : '○' }} {{ index + 1 }}
         </span>
       </div>
@@ -250,8 +253,8 @@ async function onForceTrigger(): Promise<void> {
       @help="showHelp = true"
     />
 
-    <!-- actions：底部浮层，只留 +/− -->
-    <div class="node__actions" @pointerdown.stop>
+    <!-- actions：底部浮层，只留 +/−，画布缩太小时隐藏 -->
+    <div v-if="props.isDetailVisible" class="node__actions" @pointerdown.stop>
       <button
         class="node__btn"
         type="button"

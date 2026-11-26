@@ -1488,10 +1488,12 @@ export class HarnessNode extends Node {
   inputPortReceiveValue(ports: InputPort[], _source: InputPortChangeSource): void {
     this.notifyChanged()
     // 仅当 autoCall 开启时才自动触发；默认 false，需用户手动点发送按钮
-    if (!this.autoCall) return
-    const changedIds = ports.map(p => p.id)
-    if (changedIds.includes('prompt') || changedIds.includes('system')) {
-      this.manualTrigger()
+    if (_source === 'receive') {
+      if (!this.autoCall) return
+      const changedIds = ports.map(p => p.id)
+      if (changedIds.includes('prompt') || changedIds.includes('system')) {
+        this.manualTrigger()
+      }
     }
   }
 

@@ -610,7 +610,7 @@ const GRID_GAP = 24
  * 节点 render.vue 内部的精细控件）都跟着一起缩小——缩到这个阈值以下时它们已经
  * 看不清也点不准，干脆全部隐藏，放大回来自然恢复。
  */
-const DETAIL_MIN_SCALE = 0.3
+const DETAIL_MIN_SCALE = 0.4
 
 /** 画布是否放大到足以显示细节，作为 prop 传给世界层所有节点/连线组件 */
 const isDetailVisible = computed(() => viewport.scale >= DETAIL_MIN_SCALE)

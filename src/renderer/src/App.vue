@@ -51,6 +51,7 @@ import { useHelpCenter } from '@renderer/composables/useHelpCenter'
 import { useGlobalSettings } from '@renderer/composables/useGlobalSettings'
 import { useLanguageSettings } from '@renderer/composables/useLanguageSettings'
 import { useMinimapSettings } from '@renderer/composables/useMinimapSettings'
+import { useMemoryMonitorSettings } from '@renderer/composables/useMemoryMonitorSettings'
 import { useOnboarding } from '@renderer/composables/useOnboarding'
 import { useAuth } from '@renderer/composables/useAuth'
 import { fetchUserInfo, fetchCollaborators, requestCollaboration, fetchMyRequests, cancelAccessRequest, fetchMyBeReceived, rejectAccessRequest, resolveAccessRequest, fetchResolveList, type Collaborator, type MyAccessRequest, type ReceivedAccessRequest, type GrantedAccess } from '@renderer/api/auth'
@@ -91,6 +92,8 @@ const { openSettings } = useGlobalSettings()
 
 // 小地图显示开关（持久化到 localStorage）
 const { showMinimap } = useMinimapSettings()
+// 内存监控面板显示开关（持久化到 localStorage）
+const { showMemoryMonitor } = useMemoryMonitorSettings()
 
 // —— 本地模型运行状态（工具栏左侧展示）——
 // loadedLocalLlmModels / loadedLocalImageModels 分别跟踪 LLM 和 文生图引擎
@@ -1643,7 +1646,7 @@ onUnmounted(() => {
       <Minimap v-if="showMinimap" />
 
       <!-- 内存监控浮层：每分钟采一次渲染进程 JS 堆，保留最近 60 分钟柱状图 -->
-      <MemoryMonitor />
+      <MemoryMonitor v-if="showMemoryMonitor" />
 
       <!-- 节点右键菜单：fixed 屏幕坐标，不受世界层平移缩放影响 -->
       <ContextMenu v-if="contextMenu.visible && targetNode" :ref="setMenuRoot" :x="contextMenu.x" :y="contextMenu.y"

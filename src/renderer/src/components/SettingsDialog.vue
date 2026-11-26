@@ -7,6 +7,7 @@ import {
   type LanguageCode
 } from '@renderer/composables/useLanguageSettings'
 import { useMinimapSettings } from '@renderer/composables/useMinimapSettings'
+import { useMemoryMonitorSettings } from '@renderer/composables/useMemoryMonitorSettings'
 import { useOnboarding } from '@renderer/composables/useOnboarding'
 import {
   AI_PROVIDERS,
@@ -58,6 +59,7 @@ const { t } = useI18n()
 const { visible, targetSection, openSettings, closeSettings } = useGlobalSettings()
 const { language, setLanguage, languageOptions } = useLanguageSettings()
 const { showMinimap, setShowMinimap } = useMinimapSettings()
+const { showMemoryMonitor, setShowMemoryMonitor } = useMemoryMonitorSettings()
 const { restart: restartOnboarding } = useOnboarding()
 
 /** 统一的 AI 配置草稿（canvasdesk.ai.config） */
@@ -1381,6 +1383,25 @@ async function onDeleteCanvas(id: string, name: string): Promise<void> {
                       type="checkbox"
                       :checked="showMinimap"
                       @change="setShowMinimap(($event.target as HTMLInputElement).checked)"
+                    />
+                    <span class="gs-section__switch-track">
+                      <span class="gs-section__switch-thumb"></span>
+                    </span>
+                  </label>
+                </div>
+              </section>
+
+              <section class="gs-section">
+                <div class="gs-section__row">
+                  <div>
+                    <h4 class="gs-section__title">显示内存监控</h4>
+                    <p class="gs-section__hint">控制画布左下角内存监控浮层是否显示，每分钟采一次样本</p>
+                  </div>
+                  <label class="gs-section__switch">
+                    <input
+                      type="checkbox"
+                      :checked="showMemoryMonitor"
+                      @change="setShowMemoryMonitor(($event.target as HTMLInputElement).checked)"
                     />
                     <span class="gs-section__switch-track">
                       <span class="gs-section__switch-thumb"></span>

@@ -15,7 +15,7 @@ import { messages } from './i18n'
  * - false → 红色水平线到 fail
  * - pending → 灰色占位线
  */
-const props = defineProps<{ id: string }>()
+const props = defineProps<{ id: string; isDetailVisible?: boolean }>()
 
 // 卡片内文案走节点本地的 i18n.ts（放在节点文件夹里，便于插件化替换），跟随界面语言
 const t = useLocalizedMessages(messages)
@@ -86,14 +86,14 @@ const wireDash = computed(() => condition.value === undefined ? '4 4' : '')
         :stroke-dasharray="wireDash" opacity="0.85" />
     </svg>
 
-    <!-- 分支标签：当前生效的高亮 -->
+    <!-- 分支标签：当前生效的高亮，画布缩太小时隐藏 -->
     <div class="node__branch-label node__branch-label--pass"
       :class="{ 'node__branch-label--active': condition === true }">
-      {{ t('branchPass') }}
+      {{ props.isDetailVisible ? t('branchPass') : '' }}
     </div>
     <div class="node__branch-label node__branch-label--fail"
       :class="{ 'node__branch-label--active': condition === false }">
-      {{ t('branchFail') }}
+      {{ props.isDetailVisible ? t('branchFail') : '' }}
     </div>
   </div>
 </template>
@@ -141,6 +141,8 @@ const wireDash = computed(() => condition.value === undefined ? '4 4' : '')
     opacity: 0.45;
     transition: opacity 0.15s, background 0.15s;
     z-index: 10;
+    height: 16px;
+    min-width: 30px;
 
     &--pass {
       top: 11px;

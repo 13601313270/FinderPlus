@@ -28,7 +28,7 @@ const props = defineProps<{
   node: NodeLike & PortsOwnerLike
   render: Component | undefined
   floating?: boolean
-  showPortLabel?: boolean
+  isDetailVisible?: boolean
 }>()
 
 const emit = defineEmits<{

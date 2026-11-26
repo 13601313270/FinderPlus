@@ -41,7 +41,7 @@ const props = defineProps<{
   node: NodeLike & PortsOwnerLike
   render: Component | undefined
   floating?: boolean
-  showPortLabel?: boolean
+  isDetailVisible?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -222,10 +222,10 @@ function onResizeEnd(): void {
     <!-- 两侧端口列：始终渲染（最小化/展开都要显示端口圆点），hide-label 让 label 消失 -->
     <div class="ports-col ports-col--left">
       <NodePorts :node-id="node.id" :node="node" side="in" :dirty-ids="dirtyInputPortIds"
-        :hide-label="minimized || !showPortLabel" />
+        :hide-label="minimized || !isDetailVisible" />
     </div>
     <div class="ports-col ports-col--right">
-      <NodePorts :node-id="node.id" :node="node" side="out" :hide-label="minimized || !showPortLabel" />
+      <NodePorts :node-id="node.id" :node="node" side="out" :hide-label="minimized || !isDetailVisible" />
     </div>
 
     <!-- 中间内容区：最小化 → 80×80 图标 + 还原按钮；正常态 → node-body + render.vue -->
@@ -234,7 +234,7 @@ function onResizeEnd(): void {
       <div class="node-minimized-icon" :class="{ loading: nodeState === 'running' }" :style="minimizedSizeStyle"
         @pointerdown="startDrag">
         <!-- 还原按钮：最小化时 NodeHeader 被隐藏了，这里叠一个小号还原入口 -->
-        <button class="node-minimized-icon__restore" type="button" title="还原" @pointerdown.stop
+        <button v-if="isDetailVisible" class="node-minimized-icon__restore" type="button" title="还原" @pointerdown.stop
           @click.stop="props.node.toggleMinimized?.()">▢</button>
         <img v-if="minimizedIconImage" class="node-minimized-icon__img" :src="minimizedIconImage" alt=""
           aria-hidden="true" />
@@ -248,7 +248,7 @@ function onResizeEnd(): void {
     <template v-else>
       <div class="node-body">
         <div class="node-content" :class="{ loading: nodeState === 'running' }" :style="contentStyle">
-          <component :is="render" :id="node.id" />
+          <component :is="render" :id="node.id" :is-detail-visible="isDetailVisible" />
           <!-- running 状态的 loading 覆层 -->
           <div v-if="nodeState === 'running'" class="node-loading" aria-hidden="true">
             <div class="node-loading__spinner" />
@@ -261,7 +261,7 @@ function onResizeEnd(): void {
     </template>
     <!-- 底部方法端口行：只有存在方法端口时才渲染 -->
     <div v-if="node.methodPorts && node.methodPorts.length > 0" class="ports-row ports-row--bottom">
-      <NodePorts :node-id="node.id" :node="node" side="method" :hide-label="minimized || !showPortLabel" />
+      <NodePorts :node-id="node.id" :node="node" side="method" :hide-label="minimized || !isDetailVisible" />
     </div>
   </div>
 </template>

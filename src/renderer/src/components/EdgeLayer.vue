@@ -63,12 +63,11 @@ function keyOf(edge: Edge): number {
 }
 
 /**
- * 是否显示删除按钮由外层决定（见 App.vue）：按钮跟着世界层缩放，太小既看不清也点不准，
- * 那时就不画按钮；连线本身照画，放大回来按钮自然回来。
+ * 画布是否放大到足以显示细节：按钮跟着世界层缩放，缩到 DETAIL_MIN_SCALE 以下时
+ * 看不清也点不准，干脆不画；连线本身照画，放大回来按钮自然回来。
  */
 defineProps<{
-  showRemoveButtons: boolean,
-  // nodes: EngineNode[],
+  isDetailVisible: boolean,
 }>()
 
 /**
@@ -138,7 +137,7 @@ function removeEdge(edge: Edge): void {
     小到一定程度就干脆不画了——缩到 30% 时按钮只剩六七个像素，看不清也点不准，
     留在线上只是噪声。连线本身照画，只是那会儿没有删除入口。
   -->
-  <template v-if="showRemoveButtons">
+  <template v-if="isDetailVisible">
     <button v-for="line in linesLongEnough" :key="`remove-${keyOf(line.edge)}`" class="edges__remove" type="button"
       title="断开两个节点之间的连接" aria-label="断开两个节点之间的连接" :style="{ left: `${line.mid.x}px`, top: `${line.mid.y}px` }"
       @pointerdown.stop @click.stop="removeEdge(line.edge)">

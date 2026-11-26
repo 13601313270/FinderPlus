@@ -603,13 +603,14 @@ const worldStyle = computed(() => ({
 const GRID_GAP = 24
 
 /**
- * 连线删除按钮的最小显示缩放：按钮跟着世界层一起缩小，太小既看不清也点不准，
- * 小于这个值就不画按钮（连线本身照画）。
+ * 细节最小显示缩放：世界层的所有交互细节（Edge 删除按钮、端口标签、还原按钮、
+ * 节点 render.vue 内部的精细控件）都跟着一起缩小——缩到这个阈值以下时它们已经
+ * 看不清也点不准，干脆全部隐藏，放大回来自然恢复。
  */
-const EDGE_REMOVE_BUTTON_MIN_SCALE = 0.3
+const DETAIL_MIN_SCALE = 0.3
 
-/** 是否显示连线删除按钮（由当前缩放决定），作为 prop 传给 EdgeLayer */
-const showEdgeRemoveButtons = computed(() => viewport.scale >= EDGE_REMOVE_BUTTON_MIN_SCALE)
+/** 画布是否放大到足以显示细节，作为 prop 传给世界层所有节点/连线组件 */
+const isDetailVisible = computed(() => viewport.scale >= DETAIL_MIN_SCALE)
 
 const gridStyle = computed(() => ({
   backgroundSize: `${GRID_GAP * viewport.scale}px ${GRID_GAP * viewport.scale}px`,
@@ -1621,17 +1622,17 @@ onUnmounted(() => {
         <!-- 装饰元素层：最底层，矩形本体在连线之下 -->
         <DecorLayer />
         <!-- 连线层排在节点之前：线画在卡片下面，不会盖住节点内容 -->
-        <EdgeLayer :show-remove-buttons="showEdgeRemoveButtons" />
+        <EdgeLayer :is-detail-visible="isDetailVisible" />
         <!-- 每个节点 = 外壳（定位 + 端口，通用）+ 内容（render.vue，节点自定义）
              nodes 来自 Scene，新增节点加进 Scene 后会自动出现在这里 -->
         <template v-for="node in nodes" :key="node.id">
           <NodeWire :node="node" v-if="node.type === 'wire' || node.type === 'delay'"
             :render="manifestFor(node)?.render" :floating="trackingNode?.id === node.id"
-            :show-port-label="showEdgeRemoveButtons" />
+            :is-detail-visible="isDetailVisible" />
           <NodeProxy v-else-if="['proxy', 'loop'].includes(node.type)" :node="node" :render="manifestFor(node)?.render"
-            :floating="trackingNode?.id === node.id" :show-port-label="showEdgeRemoveButtons" />
+            :floating="trackingNode?.id === node.id" :is-detail-visible="isDetailVisible" />
           <NodeShell v-else :node="node" :render="manifestFor(node)?.render" :floating="trackingNode?.id === node.id"
-            :show-port-label="showEdgeRemoveButtons" />
+            :is-detail-visible="isDetailVisible" />
         </template>
       </div>
 

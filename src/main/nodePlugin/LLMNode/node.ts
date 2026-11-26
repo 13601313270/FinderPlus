@@ -81,6 +81,8 @@ interface ProviderCapabilities {
   supportsNativeWebTools: boolean
   /** 开启联网时要塞进 Chat Completions API tools 数组的声明列表 */
   nativeWebTools?: NativeWebToolDecl[]
+  /** 是否支持 response_format: { type: 'json_object' } 强制 JSON 输出 */
+  supportsJsonMode: boolean
   /** response.message.content 是纯 string 还是 content[] 块数组 */
   responseFormat: 'standard' | 'content_blocks'
 }
@@ -97,18 +99,19 @@ const PROVIDER_CAPABILITIES: Record<LLMProviderId, ProviderCapabilities> = {
       { type: 'deepseek_web_search' },
       { type: 'deepseek_read_url' }
     ],
+    supportsJsonMode: true,
     responseFormat: 'content_blocks'
   },
-  openai:        { supportsNativeWebTools: false, responseFormat: 'standard' },
-  kimi:          { supportsNativeWebTools: false, responseFormat: 'standard' },
-  aliyun:        { supportsNativeWebTools: false, responseFormat: 'standard' },
-  glm:           { supportsNativeWebTools: false, responseFormat: 'standard' },
-  minimax:       { supportsNativeWebTools: false, responseFormat: 'standard' },
-  groq:          { supportsNativeWebTools: false, responseFormat: 'standard' },
-  mistral:       { supportsNativeWebTools: false, responseFormat: 'standard' },
-  siliconflow:   { supportsNativeWebTools: false, responseFormat: 'standard' },
-  tokenplan:     { supportsNativeWebTools: false, responseFormat: 'standard' },
-  local:         { supportsNativeWebTools: false, responseFormat: 'standard' }
+  openai:        { supportsNativeWebTools: false, supportsJsonMode: true,  responseFormat: 'standard' },
+  kimi:          { supportsNativeWebTools: false, supportsJsonMode: true,  responseFormat: 'standard' },
+  aliyun:        { supportsNativeWebTools: false, supportsJsonMode: true,  responseFormat: 'standard' },
+  glm:           { supportsNativeWebTools: false, supportsJsonMode: true,  responseFormat: 'standard' },
+  minimax:       { supportsNativeWebTools: false, supportsJsonMode: true,  responseFormat: 'standard' },
+  groq:          { supportsNativeWebTools: false, supportsJsonMode: true,  responseFormat: 'standard' },
+  mistral:       { supportsNativeWebTools: false, supportsJsonMode: true,  responseFormat: 'standard' },
+  siliconflow:   { supportsNativeWebTools: false, supportsJsonMode: true,  responseFormat: 'standard' },
+  tokenplan:     { supportsNativeWebTools: false, supportsJsonMode: true,  responseFormat: 'standard' },
+  local:         { supportsNativeWebTools: false, supportsJsonMode: false, responseFormat: 'standard' }
 }
 
 /** Provider 预设（与渲染层 useLLMSettings 的 LLM_PROVIDERS 保持一致） */
@@ -382,6 +385,11 @@ export class LLMNode extends Node {
   /** 当前 provider 是否支持服务端原生联网 —— UI 据此决定要不要显示联网开关 */
   get providerSupportsNativeWeb(): boolean {
     return PROVIDER_CAPABILITIES[this.provider]?.supportsNativeWebTools ?? false
+  }
+
+  /** 当前 provider 是否支持 JSON 强制输出（response_format: { type: 'json_object' }）—— UI 据此决定要不要显示 JSON 开关 */
+  get providerSupportsJsonMode(): boolean {
+    return PROVIDER_CAPABILITIES[this.provider]?.supportsJsonMode ?? false
   }
 
   /** 是否启用服务端原生联网 —— UI 读/写；仅 providerSupportsNativeWeb=true 时生效 */
@@ -673,7 +681,7 @@ export class LLMNode extends Node {
     if (toolList.length > 0) {
       body.tools = toolList
     }
-    if (this.provider === 'deepseek' && this.jsonMode) {
+    if (this.jsonMode && caps?.supportsJsonMode) {
       body.response_format = { type: 'json_object' }
     }
 

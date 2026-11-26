@@ -61,6 +61,7 @@ const currentPresetUrl = computed(() => LLM_PROVIDERS[provider.value as LLMProvi
 const modelListForProvider = computed(() => modelLists.value[provider.value as LLMProvider] ?? [])
 const chatCount = computed(() => chatHistory.value.length)
 const providerSupportsNativeWeb = computed(() => llmNode.value?.providerSupportsNativeWeb ?? false)
+const providerSupportsJsonMode = computed(() => llmNode.value?.providerSupportsJsonMode ?? false)
 
 /** 下拉框里的选项：远程列表 + 当前 model（不在远程列表里就补进去）+ 默认模型（兜底） */
 const modelSelectOptions = computed<string[]>(() => {
@@ -367,7 +368,7 @@ function onPickLocalModel(e: Event): void {
     <div class="detail-panel__section">
       <label class="detail-panel__label">模式</label>
       <div class="detail-panel__toggles">
-        <label v-if="provider === 'deepseek'" class="detail-panel__toggle">
+        <label v-if="providerSupportsJsonMode" class="detail-panel__toggle">
           <input type="checkbox" :checked="jsonMode" @change="onJsonModeChange" />
           <span>JSON 模式</span>
         </label>

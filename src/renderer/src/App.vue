@@ -30,6 +30,7 @@ import NodeProxy from './components/NodeProxy.vue'
 import NodeWire from './components/NodeWire.vue'
 import ConnectionPreview from './components/ConnectionPreview.vue'
 import Minimap from './components/Minimap.vue'
+import MemoryMonitor from './components/MemoryMonitor.vue'
 import NodePalette from './components/NodePalette.vue'
 import NodeList from './components/NodeList.vue'
 import ContextMenu, { type MenuItem } from './components/ContextMenu.vue'
@@ -1639,6 +1640,9 @@ onUnmounted(() => {
 
       <!-- 小地图浮层：全貌预览 + 缩放控件；拖动顶部条可挪动它 -->
       <Minimap v-if="showMinimap" />
+
+      <!-- 内存监控浮层：每分钟采一次渲染进程 JS 堆，保留最近 60 分钟柱状图 -->
+      <MemoryMonitor />
 
       <!-- 节点右键菜单：fixed 屏幕坐标，不受世界层平移缩放影响 -->
       <ContextMenu v-if="contextMenu.visible && targetNode" :ref="setMenuRoot" :x="contextMenu.x" :y="contextMenu.y"

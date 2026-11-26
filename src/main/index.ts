@@ -41,6 +41,10 @@ const userDataDir = app.getPath('userData')
 app.setName('Finder+')
 app.setPath('userData', userDataDir)
 
+// 开启后渲染进程 performance.memory 会返回真实的 usedJSHeapSize / totalJSHeapSize
+// 否则该接口所有字段都返回 0（Chrome 出于隐私默认禁用）
+app.commandLine.appendSwitch('enable-precise-memory-info')
+
 // —— Code 节点依赖目录（所有 CodeNode 共享） ——
 
 /** Code 节点用户安装的 npm 包所在目录 */

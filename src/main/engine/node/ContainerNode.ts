@@ -134,12 +134,20 @@ export abstract class ContainerNode extends Node {
   }
 
   /**
-   * 按端口数量自动撑高内容区。
-   * 公式：height = baseHeight + portCount * perPortHeight；width = nodeWidth（固定）。
+   * 按端口数量自动调整内容区。
+   * - width：保留用户手动设置的值；仅当 box 未初始化（width=0）时才用 nodeWidth 默认值。
+   * - height：取 max(当前 height, baseHeight + portCount * perPortHeight)——
+   *   保证端口放得下，但不压缩用户特意拉高的尺寸。
    * 子类增删/重建端口后调一次即可。
    */
   protected updateBoxByPortCount(portCount: number): void {
-    this.setBox(this.nodeWidth, this.baseHeight + portCount * this.perPortHeight)
+    const [curW, curH] = this.box
+    const autoH = this.baseHeight + portCount * this.perPortHeight
+    // width：用户已设置过就保留，否则用默认 nodeWidth
+    const w = curW > 0 ? curW : this.nodeWidth
+    // height：只撑高、不压缩
+    const h = Math.max(curH, autoH)
+    this.setBox(w, h)
   }
 
   /**

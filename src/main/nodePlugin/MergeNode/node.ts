@@ -186,9 +186,13 @@ export class MergeNode extends Node {
     this.rebuildAllInputs()
   }
 
-  /** 按当前端口数量更新内容区高度 */
+  /** 按当前端口数量更新内容区高度（保留用户手动调整的 width，只撑高不压缩 height） */
   private updateBox(): void {
-    this.setBox(NODE_WIDTH, BASE_HEIGHT + this.portCount * PER_PORT_HEIGHT)
+    const [curW, curH] = this.box
+    const autoH = BASE_HEIGHT + this.portCount * PER_PORT_HEIGHT
+    const w = curW > 0 ? curW : NODE_WIDTH
+    const h = Math.max(curH, autoH)
+    this.setBox(w, h)
   }
 
   // —— 持久化 ——

@@ -110,7 +110,7 @@ function onContextMenu(e: MouseEvent): void {
       <NodePorts :node-id="node.id" :node="node" side="in" :dirty-ids="dirtyInputPortIds" :hide-label="true" />
     </div>
     <div class="node-content" :class="{ loading: nodeState === 'running' }" :style="contentStyle">
-      <component :is="render" :id="node.id" />
+      <component :is="render" :id="node.id" :is-detail-visible="props.isDetailVisible" />
       <!-- running 状态的 loading 覆层 -->
       <div v-if="nodeState === 'running'" class="node-loading" aria-hidden="true">
         <div class="node-loading__spinner" />

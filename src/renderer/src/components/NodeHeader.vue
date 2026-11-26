@@ -38,6 +38,8 @@ interface Props {
   alignItems?: 'center' | 'baseline',
   /** 是否禁用最小化 */
   disableMinimize?: boolean
+  /** 是否禁用整个 actions 区域（slot + 最小化 + help 按钮） */
+  disableActions?: boolean
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -45,7 +47,8 @@ const props = withDefaults(defineProps<Props>(), {
   padding: '4px 0',
   alignItems: 'center',
   hideHelp: false,
-  disableMinimize: false
+  disableMinimize: false,
+  disableActions: false
 })
 
 const emit = defineEmits<{
@@ -92,7 +95,7 @@ const effectiveHelpTitle = () => props.helpTitle ?? t('nodeHeader.helpTitle')
       <span class="node-header__title">{{ title }}</span>
       <span v-if="nodeDisplayName" class="node-header__display-name">· {{ nodeDisplayName }}</span>
     </span>
-    <div class="node-header__actions">
+    <div v-if="!disableActions" class="node-header__actions">
       <slot name="actions" />
       <button
         class="node-header__minimize"

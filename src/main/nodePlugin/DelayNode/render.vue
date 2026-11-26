@@ -6,7 +6,7 @@ import { DelayNode } from './node'
 import { useNodeTitle } from '@renderer/composables/useNodeTitle'
 import NodeHeader from '@renderer/components/NodeHeader.vue'
 
-const props = defineProps<{ id: string }>()
+const props = defineProps<{ id: string; isDetailVisible?: boolean }>()
 
 const delayNode = shallowRef<DelayNode | undefined>(undefined)
 
@@ -61,7 +61,7 @@ function onDelayInput(e: Event): void {
 
 <template>
   <div class="node" :class="{ 'node--pending': pending }">
-    <NodeHeader :title="nodeTitle" justify="center" disable-minimize/>
+    <NodeHeader :title="nodeTitle" justify="center" disable-minimize :disable-actions="!props.isDetailVisible"/>
     <div>
       <div class="delay-body">
         <input
@@ -77,7 +77,7 @@ function onDelayInput(e: Event): void {
         />
         <span class="delay-body__unit">ms</span>
       </div>
-      <div v-if="typeName" class="delay-body__type">{{ typeName }}</div>
+      <div v-if="typeName && props.isDetailVisible" class="delay-body__type">{{ typeName }}</div>
     </div>
   </div>
 </template>

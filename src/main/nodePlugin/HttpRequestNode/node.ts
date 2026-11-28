@@ -75,6 +75,25 @@ export class HttpRequestNode extends Node {
 
   get textOutput(): OutputPort { return this._textOutput }
 
+  /** 输出端口：请求失败（含重试耗尽）时的错误详情，下游可据此做容错/降级 */
+  readonly errorOutput = new OutputPort('error', JsonValue, {
+    zh: '错误',
+    en: 'Error',
+    ja: 'エラー',
+    ko: '오류',
+    es: 'Error',
+    ar: 'خطأ',
+    fr: 'Erreur',
+    pt: 'Erro',
+    ru: 'Ошибка',
+    hi: 'त्रुटि',
+    id: 'Kesalahan',
+    de: 'Fehler',
+    vi: 'Lỗi',
+    tr: 'Hata',
+    it: 'Errore'
+  })
+
   /** 方法端口：上游 commit 任意值即触发一次发送 */
   readonly sendPort = new MethodPort('send', {
     label: {
@@ -158,6 +177,7 @@ export class HttpRequestNode extends Node {
     super(id)
     this._textOutput = new OutputPort('text', StringValue, OUTPUT_LABEL)
     this.addOutput(this._textOutput)
+    this.addOutput(this.errorOutput)
     this.addMethod(this.sendPort)
     this.sendPort.onTrigger(() => { void this.run() })
     // 默认给一个文件端口（fieldName 默认 'file'）和一个文本模板端口
@@ -742,6 +762,14 @@ export class HttpRequestNode extends Node {
       this.lastStatus = 0
       this.lastStatusText = ''
       this.lastBody = ''
+      this.errorOutput.commit(new JsonValue({
+        ok: false,
+        stage: 'validation',
+        method: this.method,
+        url: this.resolvedUrl,
+        error: 'URL 不能为空',
+        timestamp: Date.now()
+      }), { force: true })
       this.notifyChanged()
       return
     }
@@ -753,6 +781,8 @@ export class HttpRequestNode extends Node {
     this.lastStatusText = ''
     this.lastBody = ''
     this.lastError = ''
+    // 开始新一轮请求前清掉上次的 errorOutput——避免下游误以为当前还是错误状态
+    this.errorOutput.clear()
     this.notifyChanged()
 
     // headers KV → Record（空 key 跳过；value 允许空串）
@@ -858,11 +888,33 @@ export class HttpRequestNode extends Node {
     }
 
     if (result.ok) {
-      this.status = 'done'
+      this.status = result.status === 200 ? 'done' : 'error'
       this.lastStatus = result.status
       this.lastStatusText = result.statusText
       this.lastBody = result.body
       this.lastError = ''
+      const attemptsUsed = this.retryCount - attemptsLeft
+
+      // 服务器返回非 200 → 提交 errorOutput
+      if (result.status !== 200) {
+        this.lastError = `HTTP ${result.status} ${result.statusText}`
+        this.errorOutput.commit(new JsonValue({
+          ok: false,
+          stage: 'http',
+          method: this.method,
+          url,
+          status: result.status,
+          statusText: result.statusText,
+          attempts: attemptsUsed + 1,
+          retryExhausted: true,
+          error: `HTTP ${result.status} ${result.statusText}`,
+          timestamp: Date.now()
+        }), { force: true })
+      } else {
+        // 200 OK → 清除 errorOutput（成功信号）
+        this.errorOutput.clear()
+      }
+
       // 按 outputMode 构造对应 Value，commit 到同一个 textOutput（类型已由 setOutputMode 预先对齐）
       if (this.outputMode === 'text') {
         this.textOutput.commit(new StringValue(result.body), { force: true })
@@ -876,7 +928,17 @@ export class HttpRequestNode extends Node {
           // 便于下游明确知道"没有有效值"，而不是什么都不出
           this.textOutput.commit(new JsonValue(), { force: true })
           this.lastError = `响应体不是合法 JSON：${parsed.message}`
-          this.failRun()
+          this.errorOutput.commit(new JsonValue({
+            ok: false,
+            stage: 'json_parse',
+            method: this.method,
+            url,
+            status: result.status,
+            statusText: result.statusText,
+            attempts: attemptsUsed + 1,
+            error: `响应体不是合法 JSON：${parsed.message}`,
+            timestamp: Date.now()
+          }), { force: true })
         }
       } else {
         // image / audio 模式：只有主进程识别为媒体类型响应时才有 bodyBase64
@@ -901,13 +963,27 @@ export class HttpRequestNode extends Node {
           this.textOutput.clear()
         }
       }
-      this.completeRun()
+      if (result.status === 200) {
+        this.completeRun()
+      } else {
+        this.failRun()
+      }
     } else {
       this.status = 'error'
       this.lastStatus = 0
       this.lastStatusText = ''
       this.lastBody = ''
       this.lastError = result.error
+      this.errorOutput.commit(new JsonValue({
+        ok: false,
+        stage: 'network',
+        method: this.method,
+        url,
+        attempts: 1,
+        retryExhausted: false,
+        error: result.error,
+        timestamp: Date.now()
+      }), { force: true })
       this.failRun()
     }
     this.notifyChanged()

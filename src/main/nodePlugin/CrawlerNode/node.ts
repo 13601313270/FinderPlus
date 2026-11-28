@@ -72,6 +72,25 @@ export class CrawlerNode extends Node {
     it: 'HTML grezzo'
   })
 
+  /** 输出端口：请求失败（含重试耗尽）时的错误详情，下游可据此做容错处理 */
+  readonly errorOutput = new OutputPort('error', JsonValue, {
+    zh: '错误',
+    en: 'Error',
+    ja: 'エラー',
+    ko: '오류',
+    es: 'Error',
+    ar: 'خطأ',
+    fr: 'Erreur',
+    pt: 'Erro',
+    ru: 'Ошибка',
+    hi: 'त्रुटि',
+    id: 'Kesalahan',
+    de: 'Fehler',
+    vi: 'Lỗi',
+    tr: 'Hata',
+    it: 'Errore'
+  })
+
   /** 方法端口：上游 commit 任意值即触发一次抓取 */
   readonly triggerPort = new MethodPort('trigger', {
     label: {
@@ -137,6 +156,7 @@ export class CrawlerNode extends Node {
     super(id)
     this.addOutput(this.rawHtmlOutput)
     this.addOutput(this.resultsOutput)
+    this.addOutput(this.errorOutput)
     this.addMethod(this.triggerPort)
     this.triggerPort.onTrigger(() => { void this.run() })
     // 默认给一个输入端口，方便直接开用
@@ -644,6 +664,13 @@ export class CrawlerNode extends Node {
       this.lastStatus = 0
       this.lastCount = 0
       this.lastResultsPreview = ''
+      this.errorOutput.commit(new JsonValue({
+        ok: false,
+        stage: 'validation',
+        url: this.resolvedUrl,
+        error: 'URL 不能为空',
+        timestamp: Date.now()
+      }), { force: true })
       this.notifyChanged()
       return
     }
@@ -653,6 +680,13 @@ export class CrawlerNode extends Node {
       this.lastStatus = 0
       this.lastCount = 0
       this.lastResultsPreview = ''
+      this.errorOutput.commit(new JsonValue({
+        ok: false,
+        stage: 'validation',
+        url,
+        error: '属性名不能为空（提取模式为 attr 时）',
+        timestamp: Date.now()
+      }), { force: true })
       this.notifyChanged()
       return
     }
@@ -710,6 +744,9 @@ export class CrawlerNode extends Node {
       const jsonStr = JSON.stringify(result.results)
       this.lastResultsPreview = jsonStr.length > 200 ? jsonStr.slice(0, 200) + '…' : jsonStr
 
+      // 成功时清掉 errorOutput——如果下游之前因 error 连了边，这里显式告知"这次没有错误"
+      this.errorOutput.clear()
+
       // —— 检查输出端口下游连边情况 ——
       // eslint-disable-next-line no-console
       console.log('[CrawlerNode] resultsOutput edges:', this.resultsOutput.edges.size, 'rawHtmlOutput edges:', this.rawHtmlOutput.edges.size)
@@ -736,6 +773,13 @@ export class CrawlerNode extends Node {
       this.lastResultsPreview = ''
       // eslint-disable-next-line no-console
       console.error('[CrawlerNode] scrape FAILED:', result.error)
+      this.errorOutput.commit(new JsonValue({
+        ok: false,
+        stage: 'scrape',
+        url,
+        error: result.error,
+        timestamp: Date.now()
+      }), { force: true })
       this.failRun()
     }
     this.notifyChanged()

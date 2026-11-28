@@ -41,6 +41,7 @@ import NodeDetailDialog from './components/NodeDetailDialog.vue'
 import OnboardingGuide from './components/OnboardingGuide.vue'
 import SettingsDialog from './components/SettingsDialog.vue'
 import PromptDialog from './components/PromptDialog.vue'
+import AskDialog from './components/AskDialog.vue'
 import CommandDialog from './components/CommandDialog.vue'
 import CanvasPicker from './components/CanvasPicker.vue'
 import HelpIcon from './components/icons/HelpIcon.vue'
@@ -1668,6 +1669,9 @@ onUnmounted(() => {
 
   <!-- 全局 prompt / confirm / alert 替代组件：必须在 v-if/v-else 外面，picker 模式也要用 -->
   <PromptDialog />
+
+  <!-- Harness ask_user 全局决策弹窗：独立于任何节点视图，HarnessNode 折叠成 mini 状态也能正常弹出 -->
+  <AskDialog />
 
   <!-- 全局命令行弹窗工具：支持 imperative 调用 window.runCommand() 和 window.openCommandDialog() -->
   <CommandDialog />

@@ -27,4 +27,10 @@ interface Window {
 
   /** 执行命令并等待完成，返回 stdout / stderr / code。内部会自动打开弹窗展示实时输出 */
   runCommand: (command: string, opts?: { title?: string }) => Promise<{ stdout: string; stderr: string; code: number }>
+
+  // —— Harness ask_user 全局决策弹窗（imperative 备用 API） ——
+
+  showHarnessAsk: (
+    prompt: { question: string; options: string[]; multiple?: boolean; handle: string }
+  ) => Promise<{ answer: string | string[]; cancelled?: boolean }>
 }

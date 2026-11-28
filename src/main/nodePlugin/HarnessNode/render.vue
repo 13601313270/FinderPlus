@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref, shallowRef } from 'vue'
 import { workspaceScene } from '../../engine/graph/SceneRegistry'
-import { HarnessNode, type CanvasToolBinding, type BuiltinToolInfo, type PendingUserPrompt } from './node'
+import { HarnessNode, type CanvasToolBinding, type BuiltinToolInfo } from './node'
 import { getNodeManifest } from '../index'
 import { useNodeTitle } from '@renderer/composables/useNodeTitle'
 import { useLocalizedMessages } from '@renderer/composables/useLocalizedMessages'
@@ -40,44 +40,8 @@ const allToolInfos = ref<BuiltinToolInfo[]>([])
 // 工具详情弹窗
 const builtinInfo = ref<BuiltinToolInfo | null>(null)
 
-// ask_user 挂起中的弹窗
-const pendingPrompt = ref<PendingUserPrompt | null>(null)
-/** 多选场景下，前端暂存用户已勾选的选项索引 */
-const pendingPromptSelected = ref<Set<number>>(new Set())
-
 // Tool 拖入确认弹窗
 const pendingToolDrop = ref<Node | null>(null)
-
-function onAskOptionClick(idx: number) {
-  const p = pendingPrompt.value
-  if (!p) return
-  if (p.multiple) {
-    if (pendingPromptSelected.value.has(idx)) {
-      pendingPromptSelected.value.delete(idx)
-    } else {
-      pendingPromptSelected.value.add(idx)
-    }
-  } else {
-    // 单选：直接 resolve，不再等用户点"确定"
-    harnessNode.value?.resolveUserPrompt(p.options[idx])
-    pendingPromptSelected.value.clear()
-  }
-}
-
-function onAskConfirm() {
-  const p = pendingPrompt.value
-  if (!p) return
-  if (p.multiple) {
-    const picks = Array.from(pendingPromptSelected.value).sort((a, b) => a - b).map(i => p.options[i])
-    harnessNode.value?.resolveUserPrompt(picks)
-  }
-  pendingPromptSelected.value.clear()
-}
-
-function onAskCancel() {
-  pendingPromptSelected.value.clear()
-  harnessNode.value?.cancelPendingPrompt()
-}
 
 // 槽位拖入高亮态
 const modelDropActive = ref(false)
@@ -123,13 +87,6 @@ function syncFromNode() {
   })
 
   allToolInfos.value = n.builtinToolInfos
-
-  // ask_user 弹窗同步（挂起中 → 开弹窗；resolve 完 → 关弹窗 + 清空选择态）
-  const nextPending = n.pendingUserPrompt
-  if (nextPending?.handle !== pendingPrompt.value?.handle) {
-    pendingPrompt.value = nextPending
-    if (!nextPending) pendingPromptSelected.value.clear()
-  }
 
   // 连续对话历史同步（仅展示，开关在 DetailPanel）
   chatHistory.value = n.displayHistory.map(m => {
@@ -532,45 +489,6 @@ function onToolDropCancel() {
           </div>
           <div class="harness-modal__footer">
             <button class="btn btn--primary" type="button" @click="builtinInfo = null">关闭</button>
-          </div>
-        </div>
-      </div>
-    </Teleport>
-
-    <!-- ── ask_user 弹窗（AI 暂停等待用户决策） ── -->
-    <Teleport to="body">
-      <div v-if="pendingPrompt" class="harness-modal-backdrop">
-        <div class="harness-modal harness-modal--ask">
-          <div class="harness-modal__header">
-            <span>🤖 AI 需要你的决定</span>
-          </div>
-          <div class="harness-modal__body">
-            <div class="harness-ask-question">{{ pendingPrompt.question }}</div>
-            <div class="harness-ask-options">
-              <button
-                v-for="(opt, idx) in pendingPrompt.options"
-                :key="idx"
-                type="button"
-                class="harness-ask-option"
-                :class="{ 'harness-ask-option--selected': pendingPrompt.multiple && pendingPromptSelected.has(idx) }"
-                @click="onAskOptionClick(idx)"
-              >
-                <span v-if="pendingPrompt.multiple" class="harness-ask-option__tick">
-                  {{ pendingPromptSelected.has(idx) ? '✓' : '' }}
-                </span>
-                <span class="harness-ask-option__text">{{ opt }}</span>
-              </button>
-            </div>
-          </div>
-          <div class="harness-modal__footer">
-            <button class="btn harness-btn--ghost" type="button" @click="onAskCancel">取消</button>
-            <button
-              v-if="pendingPrompt.multiple"
-              class="btn btn--primary"
-              type="button"
-              :disabled="pendingPromptSelected.size === 0"
-              @click="onAskConfirm"
-            >确定</button>
           </div>
         </div>
       </div>
@@ -1130,11 +1048,7 @@ function onToolDropCancel() {
   }
 }
 
-/* ── ask_user 弹窗 ── */
-.harness-modal--ask {
-  width: 480px;
-  max-width: 92vw;
-}
+/* ── ask_user 弹窗样式已迁到 AskDialog.vue，全局组件 ── */
 .harness-ask-question {
   font-size: 13px;
   line-height: 1.6;
@@ -1144,55 +1058,6 @@ function onToolDropCancel() {
   border-left: 3px solid #f97316;
   border-radius: 0 4px 4px 0;
   margin-bottom: 8px;
-}
-.harness-ask-options {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.harness-ask-option {
-  all: unset;
-  cursor: pointer;
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  padding: 8px 10px;
-  border: 1px solid #e2e8f0;
-  border-radius: 6px;
-  background: #fff;
-  font-size: 12px;
-  color: #334155;
-  text-align: left;
-  transition: border-color 0.12s, background 0.12s;
-  &:hover {
-    border-color: #3b82f6;
-    background: #f0f9ff;
-  }
-  &--selected {
-    border-color: #3b82f6;
-    background: #eff6ff;
-    color: #1d4ed8;
-  }
-  &__tick {
-    flex-shrink: 0;
-    width: 14px;
-    height: 14px;
-    border: 1px solid #cbd5e1;
-    border-radius: 3px;
-    font-size: 10px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: #fff;
-    color: #1d4ed8;
-    font-weight: 700;
-    margin-top: 1px;
-  }
-  &__text {
-    flex: 1;
-    line-height: 1.5;
-    word-break: break-word;
-  }
 }
 
 @keyframes harness-spin { to { transform: rotate(360deg); } }

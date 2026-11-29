@@ -37,7 +37,7 @@ export type ReviewMode = 'queue' | 'override'
 export type RenderContext = 'tooltip' | 'inline' | 'detail'
 
 /**
- * 人工审核节点：接受所有现有 Value 子类，进入审核等待人工确认。
+ * 审阅节点：接受所有现有 Value 子类，进入审核等待人工确认。
  *
  * 两种模式：
  * - queue：FIFO 队列，上游多次传入 → 一条条排队审核
@@ -312,7 +312,7 @@ export class HumanReviewNode extends Node {
       // 覆盖模式：发飞书推送（不发系统通知——频繁覆盖场景下弹通知会骚扰用户，但飞书推送用户主动配置了就要发）
       if (this.feishuEnabled && this.feishuPersonId) {
         const label = value.displayLabel || '待审核项'
-        void this.sendFeishuAsync(value, `人工审核待处理（覆盖更新）：${label}`).catch(() => { /* noop */ })
+        void this.sendFeishuAsync(value, `审阅待处理（覆盖更新）：${label}`).catch(() => { /* noop */ })
       }
       // 覆盖模式不发系统通知——频繁覆盖场景下弹通知会骚扰用户
       // 保持 dirty：有 current 待审核
@@ -339,14 +339,14 @@ export class HumanReviewNode extends Node {
       if (w.notificationApi) {
         const canvasId = w.getCurrentCanvasId?.()
         // fire-and-forget：通知发丢了不影响节点逻辑
-        w.notificationApi.show('人工审核待处理', label, {
+        w.notificationApi.show('审阅待处理', label, {
           ...(canvasId ? { canvasId } : {}),
           nodeId: this.id
         }).catch(() => { /* noop */ })
       }
       // 首次有待审核项 → 飞书推送（只发首次，避免队列积压连刷 N 条飞书）
       if (this.feishuEnabled && this.feishuPersonId) {
-        void this.sendFeishuAsync(value, `人工审核待处理：${label}`).catch(() => { /* noop */ })
+        void this.sendFeishuAsync(value, `审阅待处理：${label}`).catch(() => { /* noop */ })
       }
       // 首次有待审核项 → 启动 5 分钟超时再提醒
       this.scheduleReminder()
@@ -464,14 +464,14 @@ export class HumanReviewNode extends Node {
       }
       if (w.notificationApi) {
         const canvasId = w.getCurrentCanvasId?.()
-        w.notificationApi.show('人工审核待处理（已超时）', label, {
+        w.notificationApi.show('审阅待处理（已超时）', label, {
           ...(canvasId ? { canvasId } : {}),
           nodeId: this.id
         }).catch(() => { /* noop */ })
       }
       // 5 分钟超时 → 飞书推送
       if (this.feishuEnabled && this.feishuPersonId) {
-        void this.sendFeishuAsync(this.current!, `人工审核已超时 5 分钟：${label}`).catch(() => { /* noop */ })
+        void this.sendFeishuAsync(this.current!, `审阅已超时 5 分钟：${label}`).catch(() => { /* noop */ })
       }
       // 只提醒一次，发完清掉
       this.reminderTimer = undefined
@@ -505,7 +505,7 @@ export class HumanReviewNode extends Node {
     }
 
     if (!this.feishuBotId) {
-      w.notificationApi?.show('飞书推送失败', '请先在人工审核节点配置里选择飞书机器人')
+      w.notificationApi?.show('飞书推送失败', '请先在审阅节点配置里选择飞书机器人')
       return
     }
 
@@ -742,7 +742,7 @@ export class HumanReviewNode extends Node {
       const processedCard = {
         schema: '2.0',
         header: {
-          title: { tag: 'plain_text', content: '✅ 人工审核已完成' },
+          title: { tag: 'plain_text', content: '✅ 审阅已完成' },
           template: result === 'approved' ? 'green' : 'red'
         },
         body: {

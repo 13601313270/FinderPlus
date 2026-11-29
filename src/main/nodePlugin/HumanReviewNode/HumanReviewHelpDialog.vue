@@ -3,7 +3,7 @@ import { useLocalizedMessages } from '@renderer/composables/useLocalizedMessages
 import { helpMessages } from './help.i18n'
 
 /**
- * 人工审核节点帮助正文。文案全部来自 help.i18n.ts（9 语言），跟随界面语言渲染。
+ * 审阅节点帮助正文。文案全部来自 help.i18n.ts（9 语言），跟随界面语言渲染。
  * 带行内 <code> / <b> 的句子用 v-html；纯文字句子用 {{ }} 插值。
  */
 const t = useLocalizedMessages(helpMessages)

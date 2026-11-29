@@ -170,7 +170,7 @@ onUnmounted(() => {
                 <div v-for="p in inputPortDisplays" :key="p.id" class="detail-port">
                   <div class="detail-port__header">
                     <span class="detail-port__name">{{ p.name }}</span>
-                    <span class="detail-port__type">{{ p.typeNames }}</span>
+                    <span class="detail-port__type" :alt="p.typeNames">{{ p.typeNames }}</span>
                   </div>
                   <div class="detail-port__values">
                     <template v-if="p.values.length > 0">
@@ -459,6 +459,8 @@ onUnmounted(() => {
     font-size: 12px;
     font-weight: 600;
     color: #374151;
+    flex-shrink: 0;
+    margin-right: 4px;
   }
 
   &__type {
@@ -467,6 +469,8 @@ onUnmounted(() => {
     border-radius: 3px;
     background: #e5e7eb;
     color: #6b7280;
+    overflow: hidden;
+    text-wrap: nowrap;
   }
 
   &__values {

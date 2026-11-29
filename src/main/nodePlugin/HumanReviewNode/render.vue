@@ -14,6 +14,7 @@ import { resolveRenderer } from '@renderer/components/valueRenderers'
 import HelpDialog from '@renderer/components/HelpDialog.vue'
 import NodeHeader from '@renderer/components/NodeHeader.vue'
 import HumanReviewHelpDialog from './HumanReviewHelpDialog.vue'
+import RejectReasonDialog from './RejectReasonDialog.vue'
 
 // @ts-ignore — Vite 专用 ?url 语法，产物是字符串 URL；项目尚无 .wav 类型声明
 import reviewAlertUrl from './audio.wav?url'
@@ -148,19 +149,7 @@ function onApprove(): void {
 
 function onReject(): void {
   if (!hasCurrent.value) return
-  rejectReasonInput.value = ''
   showRejectDialog.value = true
-}
-
-function onRejectConfirm(): void {
-  showRejectDialog.value = false
-  reviewNode.value?.reject(rejectReasonInput.value)
-  rejectReasonInput.value = ''
-}
-
-function onRejectCancel(): void {
-  showRejectDialog.value = false
-  rejectReasonInput.value = ''
 }
 
 /**
@@ -265,27 +254,11 @@ function updateSaveState(state: Record<string, unknown>): void {
   </HelpDialog>
 
   <!-- 拒绝理由对话框 -->
-  <Teleport to="body">
-    <div v-if="showRejectDialog" class="fs-mask" @click="onRejectCancel">
-      <div class="rd-dialog" @click.stop>
-        <div class="rd-header">
-          <h3 class="rd-title">{{ t('rejectReasonTitle') }}</h3>
-        </div>
-        <div class="rd-body">
-          <textarea class="rd-textarea" v-model="rejectReasonInput" :placeholder="t('rejectReasonPlaceholder')"
-            rows="5"></textarea>
-        </div>
-        <div class="rd-footer">
-          <button class="rd-btn rd-btn--cancel" type="button" @click="onRejectCancel">
-            {{ t('rejectReasonCancel') }}
-          </button>
-          <button class="rd-btn rd-btn--confirm" type="button" @click="onRejectConfirm">
-            {{ t('rejectReasonConfirm') }}
-          </button>
-        </div>
-      </div>
-    </div>
-  </Teleport>
+  <RejectReasonDialog
+    v-model:visible="showRejectDialog"
+    v-model:reason="rejectReasonInput"
+    @confirm="reviewNode?.reject($event)"
+  />
 </template>
 
 <style scoped lang="less">
@@ -473,134 +446,4 @@ function updateSaveState(state: Record<string, unknown>): void {
 }
 </style>
 
-<!-- 拒绝理由对话框样式：非 scoped，因为 Teleport 到 body -->
-<style lang="less">
-.fs-mask {
-  position: fixed;
-  inset: 0;
-  z-index: 3000;
-  background: rgba(0, 0, 0, 0.55);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  animation: fsFadeIn 0.15s ease;
-}
 
-@keyframes fsFadeIn {
-  from {
-    opacity: 0;
-  }
-
-  to {
-    opacity: 1;
-  }
-}
-
-@keyframes fsPopIn {
-  from {
-    opacity: 0;
-    transform: translateY(-12px) scale(0.98);
-  }
-
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-
-/* 拒绝理由对话框样式 */
-.rd-dialog {
-  width: 480px;
-  max-width: 90vw;
-  background: #fff;
-  border-radius: 12px;
-  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.25);
-  display: flex;
-  flex-direction: column;
-  animation: fsPopIn 0.2s ease;
-  overflow: hidden;
-}
-
-.rd-header {
-  flex-shrink: 0;
-  padding: 16px 20px;
-  border-bottom: 1px solid #e5e7eb;
-  background: #fafbfc;
-}
-
-.rd-title {
-  margin: 0;
-  font-size: 15px;
-  font-weight: 600;
-  color: #1a1a1a;
-}
-
-.rd-body {
-  flex: 1;
-  padding: 20px;
-}
-
-.rd-textarea {
-  width: 100%;
-  box-sizing: border-box;
-  padding: 10px 12px;
-  border: 1px solid #d1d5db;
-  border-radius: 8px;
-  font-size: 14px;
-  line-height: 1.5;
-  font-family: inherit;
-  resize: vertical;
-  outline: none;
-  transition: border-color 0.15s, box-shadow 0.15s;
-
-  &:focus {
-    border-color: #3b82f6;
-    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15);
-  }
-}
-
-.rd-footer {
-  flex-shrink: 0;
-  display: flex;
-  justify-content: flex-end;
-  gap: 10px;
-  padding: 14px 20px;
-  border-top: 1px solid #e5e7eb;
-  background: #fafbfc;
-}
-
-.rd-btn {
-  padding: 8px 22px;
-  border: 1px solid;
-  border-radius: 8px;
-  font-size: 13px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.15s ease;
-  min-width: 80px;
-
-  &:not(:disabled):active {
-    transform: translateY(1px);
-  }
-}
-
-.rd-btn--cancel {
-  background: #fff;
-  border-color: #d1d5db;
-  color: #374151;
-
-  &:not(:disabled):hover {
-    background: #f3f4f6;
-  }
-}
-
-.rd-btn--confirm {
-  background: #ef4444;
-  border-color: #dc2626;
-  color: #fff;
-
-  &:not(:disabled):hover {
-    background: #dc2626;
-  }
-}
-</style>

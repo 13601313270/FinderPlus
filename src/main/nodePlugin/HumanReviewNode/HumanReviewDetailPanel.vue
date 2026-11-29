@@ -8,6 +8,7 @@ import { messages } from './i18n'
 import { resolveRenderer } from '@renderer/components/valueRenderers'
 import { useFeishuBots } from '@renderer/composables/useFeishuBots'
 import { useFeishuPersons } from '@renderer/composables/useFeishuPersons'
+import RejectReasonDialog from './RejectReasonDialog.vue'
 
 const props = defineProps<{ nodeId: string }>()
 
@@ -131,23 +132,7 @@ function onApprove(): void {
 
 function onReject(): void {
   if (!hasCurrent.value) return
-  rejectReasonInput.value = ''
   showRejectDialog.value = true
-}
-
-function onRejectConfirm(): void {
-  showRejectDialog.value = false
-  reviewNode.value?.reject(rejectReasonInput.value)
-  rejectReasonInput.value = ''
-}
-
-function onRejectCancel(): void {
-  showRejectDialog.value = false
-  rejectReasonInput.value = ''
-}
-
-function onRejectMaskClick(): void {
-  showRejectDialog.value = false
 }
 
 const renderSaveState = ref<Record<string, unknown>>({})
@@ -262,31 +247,11 @@ function updateSaveState(state: Record<string, unknown>): void {
   </div>
 
   <!-- 拒绝理由对话框 -->
-  <Teleport to="body">
-    <div v-if="showRejectDialog" class="rp-mask" @click="onRejectMaskClick">
-      <div class="rp-dialog" @click.stop>
-        <div class="rp-header">
-          <h3 class="rp-title">{{ t('rejectReasonTitle') }}</h3>
-        </div>
-        <div class="rp-body">
-          <textarea
-            class="rp-textarea"
-            v-model="rejectReasonInput"
-            :placeholder="t('rejectReasonPlaceholder')"
-            rows="5"
-          ></textarea>
-        </div>
-        <div class="rp-footer">
-          <button class="rp-btn rp-btn--cancel" type="button" @click="onRejectCancel">
-            {{ t('rejectReasonCancel') }}
-          </button>
-          <button class="rp-btn rp-btn--confirm" type="button" @click="onRejectConfirm">
-            {{ t('rejectReasonConfirm') }}
-          </button>
-        </div>
-      </div>
-    </div>
-  </Teleport>
+  <RejectReasonDialog
+    v-model:visible="showRejectDialog"
+    v-model:reason="rejectReasonInput"
+    @confirm="reviewNode?.reject($event)"
+  />
 </template>
 
 <style scoped lang="less">
@@ -539,121 +504,4 @@ function updateSaveState(state: Record<string, unknown>): void {
 }
 </style>
 
-<!-- 拒绝理由对话框样式：非 scoped，因为 Teleport 到 body -->
-<style lang="less">
-.rp-mask {
-  position: fixed;
-  inset: 0;
-  z-index: 3000;
-  background: rgba(0, 0, 0, 0.55);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  animation: rpFadeIn 0.15s ease;
-}
 
-.rp-dialog {
-  width: 480px;
-  max-width: 90vw;
-  background: #fff;
-  border-radius: 12px;
-  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.25);
-  display: flex;
-  flex-direction: column;
-  animation: rpPopIn 0.2s ease;
-  overflow: hidden;
-}
-
-.rp-header {
-  flex-shrink: 0;
-  padding: 16px 20px;
-  border-bottom: 1px solid #e5e7eb;
-  background: #fafbfc;
-}
-
-.rp-title {
-  margin: 0;
-  font-size: 15px;
-  font-weight: 600;
-  color: #1a1a1a;
-}
-
-.rp-body {
-  flex: 1;
-  padding: 20px;
-}
-
-.rp-textarea {
-  width: 100%;
-  box-sizing: border-box;
-  padding: 10px 12px;
-  border: 1px solid #d1d5db;
-  border-radius: 8px;
-  font-size: 14px;
-  line-height: 1.5;
-  font-family: inherit;
-  resize: vertical;
-  outline: none;
-  transition: border-color 0.15s, box-shadow 0.15s;
-
-  &:focus {
-    border-color: #3b82f6;
-    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15);
-  }
-}
-
-.rp-footer {
-  flex-shrink: 0;
-  display: flex;
-  justify-content: flex-end;
-  gap: 10px;
-  padding: 14px 20px;
-  border-top: 1px solid #e5e7eb;
-  background: #fafbfc;
-}
-
-.rp-btn {
-  padding: 8px 22px;
-  border: 1px solid;
-  border-radius: 8px;
-  font-size: 13px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.15s ease;
-  min-width: 80px;
-
-  &:not(:disabled):active {
-    transform: translateY(1px);
-  }
-}
-
-.rp-btn--cancel {
-  background: #fff;
-  border-color: #d1d5db;
-  color: #374151;
-
-  &:not(:disabled):hover {
-    background: #f3f4f6;
-  }
-}
-
-.rp-btn--confirm {
-  background: #ef4444;
-  border-color: #dc2626;
-  color: #fff;
-
-  &:not(:disabled):hover {
-    background: #dc2626;
-  }
-}
-
-@keyframes rpFadeIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
-@keyframes rpPopIn {
-  from { opacity: 0; transform: translateY(-12px) scale(0.98); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
-}
-</style>

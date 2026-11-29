@@ -382,6 +382,7 @@ function updateSaveState(state: Record<string, unknown>): void {
   border-radius: 6px;
   margin-bottom: 8px;
   font-family: 'Menlo', 'Monaco', 'Courier New', monospace;
+  overflow: hidden;
 
   &__label {
     font-size: 11px;
@@ -399,10 +400,15 @@ function updateSaveState(state: Record<string, unknown>): void {
 
   &__render {
     flex-grow: 1;
+    overflow: hidden;
 
-    /deep/ .v-html {
+    > * {
+      width: 100%;
       height: 100%;
     }
+    // /deep/ .v-html {
+    //   height: 100%;
+    // }
   }
 
   &__queue {

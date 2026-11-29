@@ -50,23 +50,20 @@ const tempKey = computed(() => {
   return `${f.name}_${f.size}`.replace(/[^\w\-]/g, '_')
 })
 
-/** 舞台尺寸变化时，重算 iframe 外壳的像素宽高 */
+/** 根据舞台与目标的宽高比，决定哪一边撑满 100%，另一边交给 aspect-ratio 自动推导 */
 const frameSizeStyle = computed(() => {
   const { w: sw, h: sh } = stageSize.value
   if (!sw || !sh) return { width: '100%', height: 'auto' }
   const [rw, rh] = aspect.value.split(':').map(Number)
   const targetRatio = rw / rh
   const stageRatio = sw / sh
-  let w: number
-  let h: number
   if (stageRatio > targetRatio) {
-    h = sh
-    w = h * targetRatio
+    // 舞台更宽 → 撑满高度，宽度由 aspect-ratio 自动决定
+    return { height: '100%', aspectRatio: `${rw}/${rh}` }
   } else {
-    w = sw
-    h = w / targetRatio
+    // 舞台更窄 → 撑满宽度，高度由 aspect-ratio 自动决定
+    return { width: '100%', aspectRatio: `${rw}/${rh}` }
   }
-  return { width: `${Math.round(w)}px`, height: `${Math.round(h)}px` }
 })
 
 /** 启动 ResizeObserver 监听舞台尺寸；幂等——先断开旧的再挂新的 */
@@ -87,8 +84,7 @@ function measureStage(): void {
   const el = stageRef.value
   if (!el) return
   const r = el.getBoundingClientRect()
-  const scale = viewport.scale || 1
-  stageSize.value = { w: r.width / scale - 16, h: r.height / scale - 16 }
+  stageSize.value = { w: r.width, h: r.height }
 }
 
 function stopResizeObserver(): void {
@@ -309,7 +305,6 @@ onBeforeUnmount(() => {
   // —— Preview tab 舞台 ——
   &__stage {
     flex: 1;
-    min-height: 380px;
     display: flex;
     align-items: center;
     justify-content: center;

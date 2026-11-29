@@ -342,8 +342,8 @@ function createWindow(canvasId: string = 'default'): BrowserWindow {
   const mainWindow = new BrowserWindow({
     width: 1280,
     height: 800,
-    minWidth: 940,
-    minHeight: 600,
+    minWidth: 540,
+    minHeight: 400,
     show: false,
     autoHideMenuBar: true,
     titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',

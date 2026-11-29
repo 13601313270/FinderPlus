@@ -76,6 +76,9 @@ function syncCurrent() {
   const cv = n.currentValue
   currentValue.value = cv
   currentKind.value = cv ? ((cv.constructor as unknown) as { VALUE_NAME: string }).VALUE_NAME : ''
+
+  // kind 切换时，从节点取该 kind 上次保存的 renderer 视图状态
+  renderSaveState.value = currentKind.value ? n.getRendererSaveState(currentKind.value) : {}
 }
 
 onMounted(() => {
@@ -145,6 +148,12 @@ function onRejectCancel(): void {
 
 function onRejectMaskClick(): void {
   showRejectDialog.value = false
+}
+
+const renderSaveState = ref<Record<string, unknown>>({})
+function updateSaveState(state: Record<string, unknown>): void {
+  renderSaveState.value = state
+  reviewNode.value?.setRendererSaveState(currentKind.value, state)
 }
 </script>
 
@@ -223,6 +232,8 @@ function onRejectMaskClick(): void {
         <component
           :is="resolveRenderer(currentKind)"
           :value="currentValue!"
+          :saveState="renderSaveState"
+          @update:saveState="updateSaveState" 
           context="detail"
         />
       </template>

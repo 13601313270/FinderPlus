@@ -450,5 +450,22 @@ export const messages = {
     vi: 'Chi tiết',
     tr: 'Detay',
     it: 'Dettaglio',
+  },
+  outputTypeLabel: {
+    zh: '数据类型',
+    en: 'Data type',
+    ja: 'データ型',
+    ko: '데이터 유형',
+    es: 'Tipo de datos',
+    ar: 'نوع البيانات',
+    fr: 'Type de données',
+    pt: 'Tipo de dados',
+    ru: 'Тип данных',
+    hi: 'डेटा प्रकार',
+    id: 'Jenis data',
+    de: 'Datentyp',
+    vi: 'Loại dữ liệu',
+    tr: 'Veri türü',
+    it: 'Tipo di dati',
   }
 } satisfies Record<string, LocalizedText>

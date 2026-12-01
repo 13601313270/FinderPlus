@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, shallowRef } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { workspaceScene } from '../../engine/graph/SceneRegistry'
 import { HumanReviewNode, type ReviewMode, type RenderContext } from './node'
+import { BUILTIN_VALUE_KINDS, type ValueKind } from '../../engine/data/Value'
 import type { Value } from '../../engine/data/Value'
 import { useLocalizedMessages } from '@renderer/composables/useLocalizedMessages'
 import { messages } from './i18n'
@@ -13,6 +15,7 @@ import RejectReasonDialog from './RejectReasonDialog.vue'
 const props = defineProps<{ nodeId: string }>()
 
 const t = useLocalizedMessages(messages)
+const { t: gt, te } = useI18n()
 
 const reviewNode = shallowRef<HumanReviewNode | undefined>(undefined)
 
@@ -20,6 +23,7 @@ const reviewNode = shallowRef<HumanReviewNode | undefined>(undefined)
 const currentLabel = ref('')
 const pendingCount = ref(0)
 const hasCurrent = ref(false)
+const hasOutputPorts = ref(false)
 
 /** 当前审核项的 Value 实例（传给 renderer 组件当 prop，renderer 靠 instance.constructor.VALUE_NAME 分发） */
 const currentValue = ref<Value | undefined>(undefined)
@@ -34,6 +38,9 @@ const currentAutoPlayAudio = ref(false)
 
 // —— 卡片内 renderer context ——
 const currentContext = ref<RenderContext>('tooltip')
+
+// —— 用户指定的输出端口类型 ——
+const currentOutputType = ref<string>('')
 
 // —— 飞书推送配置 ——
 const { bots } = useFeishuBots()
@@ -52,6 +59,14 @@ const fsFile = computed<File | undefined>(() => {
   return cv?.file
 })
 
+/** 可选的类型列表（开放集，展示时靠全局 i18n 兜底成中文） */
+const outputTypeOptions = computed(() => {
+  return BUILTIN_VALUE_KINDS.map((kind: string) => ({
+    kind,
+    label: te(`valueKind.${kind}`) ? gt(`valueKind.${kind}`) : kind
+  }))
+})
+
 /** 字节数 → 可读体积 */
 function formatSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`
@@ -68,12 +83,14 @@ function syncCurrent() {
   currentLabel.value = n.currentLabel
   pendingCount.value = n.pendingCount
   hasCurrent.value = n.hasCurrent
+  hasOutputPorts.value = n.hasOutputPorts
   currentMode.value = n.reviewMode
   currentAutoPlayAudio.value = n.autoPlayAudioEnabled
   currentContext.value = n.cardRenderContext
   feishuEnabled.value = n.getFeishuEnabled()
   feishuPersonId.value = n.getFeishuPersonId()
   feishuBotId.value = n.getFeishuBotId()
+  currentOutputType.value = n.outputType ?? ''
   const cv = n.currentValue
   currentValue.value = cv
   currentKind.value = cv ? ((cv.constructor as unknown) as { VALUE_NAME: string }).VALUE_NAME : ''
@@ -112,6 +129,11 @@ function onContextChange(e: Event): void {
   reviewNode.value?.setCardRenderContext(v)
 }
 
+function onOutputTypeChange(e: Event): void {
+  const v = (e.target as HTMLSelectElement).value
+  if (v) reviewNode.value?.setSelectedKind(v as ValueKind)
+}
+
 // —— 飞书推送配置 ——
 
 function onFeishuEnabledToggle(e: Event): void {
@@ -144,13 +166,19 @@ function updateSaveState(state: Record<string, unknown>): void {
 
 <template>
   <div class="review-panel">
-    <!-- 顶部：模式选择器 + 音频自动播放开关 -->
+    <!-- 顶部：第一行数据类型 + 审核模式；第二行音频自动播放 + 卡片内显示 -->
     <div class="review-panel__mode">
+      <label class="review-panel__mode-label">{{ t('outputTypeLabel') }}</label>
+      <select class="review-panel__mode-select" :value="currentOutputType" @change="onOutputTypeChange">
+        <option v-for="opt in outputTypeOptions" :key="opt.kind" :value="opt.kind">{{ opt.label }}</option>
+      </select>
       <label class="review-panel__mode-label">{{ t('modeLabel') }}</label>
       <select class="review-panel__mode-select" :value="currentMode" @change="onModeChange">
         <option value="queue">{{ t('modeQueue') }}</option>
         <option value="override">{{ t('modeOverride') }}</option>
       </select>
+    </div>
+    <div class="review-panel__mode">
       <label class="review-panel__checkbox">
         <input type="checkbox" :checked="currentAutoPlayAudio" @change="onAutoPlayToggle" />
         <span>{{ t('autoPlayAudioLabel') }}</span>
@@ -233,13 +261,13 @@ function updateSaveState(state: Record<string, unknown>): void {
         <button
           class="review-panel__btn review-panel__btn--reject"
           type="button"
-          :disabled="!hasCurrent"
+          :disabled="!hasCurrent || !hasOutputPorts"
           @click="onReject"
         >{{ t('reject') }}</button>
         <button
           class="review-panel__btn review-panel__btn--approve"
           type="button"
-          :disabled="!hasCurrent"
+          :disabled="!hasCurrent || !hasOutputPorts"
           @click="onApprove"
         >{{ t('approve') }}</button>
       </div>

@@ -4,8 +4,13 @@ import { BoolValue } from '../../engine/data/BoolValue'
 import { JsonValue } from '../../engine/data/JsonValue'
 import { MultiModalValue } from '../../engine/data/MultiModalValue'
 import { FileValue } from '../../engine/data/FileValue'
+import { TxtFileValue } from '../../engine/data/TxtFileValue'
 import { HtmlFileValue } from '../../engine/data/HtmlFileValue'
+import { JsonFileValue } from '../../engine/data/JsonFileValue'
 import { ImgFileValue } from '../../engine/data/ImgFileValue'
+import { PdfFileValue } from '../../engine/data/PdfFileValue'
+import { AudioFileValue } from '../../engine/data/AudioFileValue'
+import { VideoFileValue } from '../../engine/data/VideoFileValue'
 import { NumberCollectionValue } from '../../engine/data/NumberCollectionValue'
 import { StringCollectionValue } from '../../engine/data/StringCollectionValue'
 import { BoolCollectionValue } from '../../engine/data/BoolCollectionValue'
@@ -22,8 +27,59 @@ import { InputPort } from '../../engine/port/InputPort'
 import { OutputPort } from '../../engine/port/OutputPort'
 import { MethodPort } from '../../engine/port/MethodPort'
 import { Node } from '../../engine/node/Node'
-import type { Value } from '../../engine/data/Value'
+import { Value, type ValueKind } from '../../engine/data/Value'
 import { clearQueueLabel } from './i18n'
+
+/** OutputPort 构造函数需要的 Value 子类形状 */
+type ValueClass = { readonly VALUE_NAME: ValueKind; prototype: Value; new (...args: any[]): Value }
+
+/** ValueKind → Value 子类映射表（给 setSelectedKind 查回去用） */
+const KIND_TO_CLASS: Record<string, ValueClass> = {
+  bool: BoolValue,
+  number: NumberValue,
+  string: StringValue,
+  json: JsonValue,
+  multimodal: MultiModalValue,
+  file: FileValue,
+  'txt-file': TxtFileValue,
+  'html-file': HtmlFileValue,
+  'json-file': JsonFileValue,
+  'img-file': ImgFileValue,
+  'pdf-file': PdfFileValue,
+  'audio-file': AudioFileValue,
+  'video-file': VideoFileValue,
+  'bool-collection': BoolCollectionValue,
+  'number-collection': NumberCollectionValue,
+  'string-collection': StringCollectionValue,
+  'json-collection': JsonCollectionValue,
+  'img-file-collection': ImgFileCollectionValue,
+  'txt-file-collection': TxtFileCollectionValue,
+  'html-file-collection': HtmlFileCollectionValue,
+  'json-file-collection': JsonFileCollectionValue,
+  'pdf-file-collection': PdfFileCollectionValue,
+  'video-file-collection': VideoFileCollectionValue,
+  'audio-file-collection': AudioFileCollectionValue,
+  'mix-file-collection': MixFileCollectionValue,
+}
+
+/** 构造 InputPort 时复用的 label（多语言，重建端口时保持一致） */
+const INPUT_LABEL = {
+  zh: '输入',
+  en: 'Input',
+  ja: '入力',
+  ko: '입력',
+  es: 'Entrada',
+  ar: 'إدخال',
+  fr: 'Entrée',
+  pt: 'Entrada',
+  ru: 'Ввод',
+  hi: 'इनपुट',
+  id: 'Masukan',
+  de: 'Eingabe',
+  vi: 'Đầu vào',
+  tr: 'Giriş',
+  it: 'Input'
+} as const
 
 const NODE_HEIGHT = 220
 
@@ -37,68 +93,34 @@ export type ReviewMode = 'queue' | 'override'
 export type RenderContext = 'tooltip' | 'inline' | 'detail'
 
 /**
- * 审阅节点：接受所有现有 Value 子类，进入审核等待人工确认。
+ * 审阅节点：接受 Value 子类，进入审核等待人工确认。
  *
  * 两种模式：
  * - queue：FIFO 队列，上游多次传入 → 一条条排队审核
  * - override：覆盖模式，上游多次传入 → 只保留最新的那一条待审核
  *
- * 输出端口动态管理：
- * - 构造时无输出端口——没有上游就没有输出
- * - 上游首次传来值 → createOutputPorts（类型跟上游走）
- * - 上游类型变化 → rebuildOutputPorts（删掉旧的，自动断所有下游边，建新的）
- * - 上游清空 → deleteOutputPorts
+ * Input / Output 端口类型绑定到同一个 selectedKind（默认 'string'）：
+ * - 构造时默认 string → input.accepts = [StringValue]，approve/reject 输出 StringValue
+ * - setSelectedKind(kind) → removeInput（自动断上游边） + 建新 InputPort([kind 对应的类]) + addInput
+ *                         → deleteOutputPorts + createOutputPorts（自动断下游边）
+ *   两端口类型严格一致，不会出现 input 接 number、output 却输出 string 的不对称
  */
 export class HumanReviewNode extends Node {
   static readonly TYPE = 'human-review'
   readonly type = HumanReviewNode.TYPE
 
-  /** 输入端口：列出所有现有 Value 子类 */
-  readonly input = new InputPort('input', {
-    accepts: [
-      // 标量
-      NumberValue,
-      StringValue,
-      BoolValue,
-      JsonValue,
-      MultiModalValue,
-      // 文件：FileValue 覆盖全部文件子类（txt/html/json/img/pdf/audio/video）
-      FileValue,
-      // 集合
-      NumberCollectionValue,
-      StringCollectionValue,
-      BoolCollectionValue,
-      JsonCollectionValue,
-      ImgFileCollectionValue,
-      TxtFileCollectionValue,
-      HtmlFileCollectionValue,
-      JsonFileCollectionValue,
-      PdfFileCollectionValue,
-      VideoFileCollectionValue,
-      AudioFileCollectionValue,
-      MixFileCollectionValue,
-    ],
-    label: {
-      zh: '输入',
-      en: 'Input',
-      ja: '入力',
-      ko: '입력',
-      es: 'Entrada',
-      ar: 'إدخال',
-      fr: 'Entrée',
-      pt: 'Entrada',
-      ru: 'Ввод',
-      hi: 'इनपुट',
-      id: 'Masukan',
-      de: 'Eingabe',
-      vi: 'Đầu vào',
-      tr: 'Giriş',
-      it: 'Input'
-    },
-    isHiddenLabel: true,
-  })
+  /**
+   * 当前 input / output 端口共同绑定的类型；默认 'string'。
+   *
+   * 运行时每次 setSelectedKind 都会重建 input（删旧建新，自动断不兼容的上游边）
+   * 和 output（删旧建新，自动断下游边）。
+   */
+  private selectedKind: ValueKind = 'string'
 
-  /** 输出端口引用；没有上游时为 undefined */
+  /** 当前生效的输入端口；每次切换 selectedKind 都会 removeInput + 重建 + addInput */
+  input: InputPort
+
+  /** 输出端口引用 */
   approveOutput: OutputPort | undefined
   rejectOutput: OutputPort | undefined
   /** 拒绝理由输出端口（固定 StringValue 类型） */
@@ -141,12 +163,19 @@ export class HumanReviewNode extends Node {
 
   constructor(id: string) {
     super(id)
+    // 默认 string 类型的 input——首次构造就有明确类型
+    const cls = KIND_TO_CLASS[this.selectedKind]!
+    this.input = new InputPort('input', {
+      accepts: [cls],
+      label: INPUT_LABEL,
+    })
     this.addInput(this.input)
+    // 默认 string 类型的 approve/reject 输出端口
+    this.createOutputPorts(cls)
     // 清空队列方法端口
     const clearQueuePort = new MethodPort('clear-queue', { label: clearQueueLabel })
     this.addMethod(clearQueuePort)
     clearQueuePort.onTrigger(() => this.clearQueue())
-    // 注意：构造时不加输出端口——等上游连上才动态创建
     this.setBox(220, NODE_HEIGHT)
   }
 
@@ -159,6 +188,46 @@ export class HumanReviewNode extends Node {
   }
 
   // —— 渲染层读的状态 ——
+
+  /** 当前用户指定的数据类型（input / output 两端口同步绑定） */
+  get outputType(): ValueKind {
+    return this.selectedKind
+  }
+
+  /**
+   * 用户在 detailPanel 里指定数据类型。
+   * - kind 没变 → 空操作
+   * - kind 变化 → removeInput（自动断上游边） + 建新 InputPort([kind 对应类]) + addInput
+   *               → rebuildOutputPorts（自动断下游边、重建输出端口）
+   *
+   * Input / Output 端口类型严格一致。Kind 必须是 KIND_TO_CLASS 里有的项——UI 下拉只给选项。
+   */
+  setSelectedKind(kind: ValueKind): void {
+    if (kind === this.selectedKind) return
+
+    const cls = KIND_TO_CLASS[kind]
+    if (!cls) return // 防御性：未知 kind 忽略
+
+    this.selectedKind = kind
+
+    // 重建输入端口：removeInput 自动断开老的上游边
+    const oldInput = this.input
+    this.removeInput(oldInput)
+    this.input = new InputPort('input', {
+      accepts: [cls],
+      label: INPUT_LABEL,
+    })
+    this.addInput(this.input)
+
+    // 重建输出端口：deleteOutputPorts 自动断下游边
+    this.rebuildOutputPorts(cls)
+
+    // 队列里的值可能跟新类型不兼容——清掉，让上游重新 commit
+    this.queue.length = 0
+    this.current = undefined
+
+    this.notifyChanged()
+  }
 
   /** 当前正在审核的值的 displayLabel；无待审核时返回空串，占位文案由渲染层用 i18n 兜底 */
   get currentLabel(): string {
@@ -266,32 +335,19 @@ export class HumanReviewNode extends Node {
   inputPortReceiveValue(_ports: InputPort[]): void {
     const values = this.input.value
     const hasEdges = this.input.incomingEdgeCount > 0
-    const upstreamClass = this.resolveUpstreamValueClass()
 
     if (!hasEdges) {
-      // 上游完全断开 → 清队列 + 删输出端口 + 清提醒
+      // 上游完全断开 → 清队列 + 清提醒
       this.clearReminder()
       this.queue.length = 0
       this.current = undefined
-      if (this.approveOutput) {
-        this.deleteOutputPorts()
-      }
       this.notifyChanged()
       // 同步节点：队列空了 → stable
       this.completeRun()
       return
     }
 
-    // —— 对齐输出端口：类型从 Edge 推算，不依赖 value 是否到达 ——
-    if (upstreamClass) {
-      if (!this.approveOutput) {
-        this.createOutputPorts(upstreamClass)
-      } else if (this.approveOutput.valueClass !== upstreamClass) {
-        this.rebuildOutputPorts(upstreamClass)
-      }
-    }
-
-    // 有连线但还没值 → 只对齐端口，不入队
+    // 有连线但还没值 → 只做观察者通知，不入队
     if (values.length === 0) {
       this.notifyChanged()
       // 同步节点：没有待审核项 → stable
@@ -353,14 +409,6 @@ export class HumanReviewNode extends Node {
     }
 
     // 入队后保持 dirty——队列非空 = 有未处理的审核项，等 approve/reject 清空后 stable
-  }
-
-  /** 从 allBindEdge 推算上游 OutputPort 的类型（不要求值已到达） */
-  private resolveUpstreamValueClass(): OutputPort['valueClass'] | undefined {
-    for (const edge of this.input.allBindEdge) {
-      return edge.startPort.valueClass
-    }
-    return undefined
   }
 
   /** 首次有值时创建三个输出端口 */
@@ -431,22 +479,6 @@ export class HumanReviewNode extends Node {
       this.rejectReasonOutput = undefined
     }
     this.createOutputPorts(valueClass)
-  }
-
-  /** 上游清空时删掉三个输出端口 */
-  private deleteOutputPorts(): void {
-    if (this.approveOutput) {
-      this.removeOutput(this.approveOutput)
-      this.approveOutput = undefined
-    }
-    if (this.rejectOutput) {
-      this.removeOutput(this.rejectOutput)
-      this.rejectOutput = undefined
-    }
-    if (this.rejectReasonOutput) {
-      this.removeOutput(this.rejectReasonOutput)
-      this.rejectReasonOutput = undefined
-    }
   }
 
   // —— 超时再提醒 ——
@@ -825,7 +857,8 @@ export class HumanReviewNode extends Node {
       rendererSaveStates: this.rendererSaveStates,
       feishuEnabled: this.feishuEnabled,
       feishuPersonId: this.feishuPersonId,
-      feishuBotId: this.feishuBotId
+      feishuBotId: this.feishuBotId,
+      selectedKind: this.selectedKind
     }
   }
 
@@ -866,6 +899,12 @@ export class HumanReviewNode extends Node {
     if (typeof state.feishuEnabled === 'boolean') this.feishuEnabled = state.feishuEnabled
     if (typeof state.feishuPersonId === 'string') this.feishuPersonId = state.feishuPersonId.trim()
     if (typeof state.feishuBotId === 'string') this.feishuBotId = state.feishuBotId.trim()
-    // 队列和输出端口都由上游重新 commit 时自动重建
+    // 恢复用户选定的端口类型；老版本没有 selectedKind，保持默认 'string'（向后兼容）
+    const savedKind = state.selectedKind as unknown
+    if (typeof savedKind === 'string' && KIND_TO_CLASS[savedKind]) {
+      // 不直接赋 this.selectedKind——走 setSelectedKind 让 input / output 两端口同步重建
+      this.setSelectedKind(savedKind)
+    }
+    // 队列由上游重新 commit 时自动重建
   }
 }

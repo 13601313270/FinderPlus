@@ -4,6 +4,7 @@ import { workspaceScene } from '../../engine/graph/SceneRegistry'
 import { HumanReviewNode } from './node'
 import type { RenderContext } from './node'
 import type { Value } from '../../engine/data/Value'
+import { BUILTIN_VALUE_KINDS, type ValueKind } from '../../engine/data/Value'
 import { AudioFileValue } from '../../engine/data/AudioFileValue'
 import { viewport } from '@renderer/canvas/viewport'
 import { useNodeTitle } from '@renderer/composables/useNodeTitle'
@@ -15,6 +16,7 @@ import HelpDialog from '@renderer/components/HelpDialog.vue'
 import NodeHeader from '@renderer/components/NodeHeader.vue'
 import HumanReviewHelpDialog from './HumanReviewHelpDialog.vue'
 import RejectReasonDialog from './RejectReasonDialog.vue'
+import { useI18n } from 'vue-i18n'
 
 // @ts-ignore — Vite 专用 ?url 语法，产物是字符串 URL；项目尚无 .wav 类型声明
 import reviewAlertUrl from './audio.wav?url'
@@ -28,6 +30,20 @@ const nodeTitle = useNodeTitle(() => reviewNode.value, '?')
 
 // 卡片内文案走节点本地的 i18n.ts（放在节点文件夹里，便于插件化替换），跟随界面语言
 const t = useLocalizedMessages(messages)
+const { t: gt, te } = useI18n()
+
+// 卡片内类型选择器（和 detailPanel 共用同一组选项、同一套 i18n）
+const currentOutputType = ref<string>('')
+const outputTypeOptions = computed(() =>
+  BUILTIN_VALUE_KINDS.map((kind: string) => ({
+    kind,
+    label: te(`valueKind.${kind}`) ? gt(`valueKind.${kind}`) : kind,
+  })),
+)
+function onOutputTypeChange(e: Event): void {
+  const v = (e.target as HTMLSelectElement).value
+  if (v) reviewNode.value?.setSelectedKind(v as ValueKind)
+}
 
 // 帮助浮层开关（弹窗壳由 HelpDialog 负责）
 const showHelp = ref(false)
@@ -43,6 +59,7 @@ const { openNodeDetail } = useNodeDetail()
 const currentLabel = ref('')
 const pendingCount = ref(0)
 const hasCurrent = ref(false)
+const hasOutputPorts = ref(false)
 
 /** 当前审核项的 Value 实例（传给 renderer 组件当 prop，renderer 靠 instance.constructor.VALUE_NAME 分发） */
 const currentValue = ref<Value | undefined>(undefined)
@@ -87,6 +104,8 @@ function syncCurrent() {
   currentLabel.value = n.currentLabel
   pendingCount.value = n.pendingCount
   hasCurrent.value = n.hasCurrent
+  hasOutputPorts.value = n.hasOutputPorts
+  currentOutputType.value = n.outputType
   const cv = n.currentValue
   currentValue.value = cv
   currentKind.value = cv ? ((cv.constructor as unknown) as { VALUE_NAME: string }).VALUE_NAME : ''
@@ -220,7 +239,12 @@ function updateSaveState(state: Record<string, unknown>): void {
     </NodeHeader>
 
     <div class="review" @wheel="onReviewWheel">
-      <div class="review__label">{{ t('reviewLabel') }}</div>
+      <div class="review__header">
+        <div class="review__label">{{ t('reviewLabel') }}</div>
+        <select class="review__type-select" :value="currentOutputType" @change="onOutputTypeChange" :title="t('outputTypeLabel')">
+          <option v-for="opt in outputTypeOptions" :key="opt.kind" :value="opt.kind">{{ opt.label }}</option>
+        </select>
+      </div>
       <!-- 无值 → 占位文案 -->
       <div v-if="!hasCurrent" class="review__value">{{ labelText }}</div>
       <!-- null 值 → 直接显示 (null)，不用 NullValueRenderer（它的 prop 类型要求 { isNull: true } 收窄，模板里做不到） -->
@@ -237,10 +261,10 @@ function updateSaveState(state: Record<string, unknown>): void {
     </div>
 
     <div class="actions">
-      <button class="actions__btn actions__btn--approve" type="button" :disabled="!hasCurrent" @click="onApprove">
+      <button class="actions__btn actions__btn--approve" type="button" :disabled="!hasCurrent || !hasOutputPorts" @click="onApprove">
         {{ t('approve') }}
       </button>
-      <button class="actions__btn actions__btn--reject" type="button" :disabled="!hasCurrent" @click="onReject">
+      <button class="actions__btn actions__btn--reject" type="button" :disabled="!hasCurrent || !hasOutputPorts" @click="onReject">
         {{ t('reject') }}
       </button>
     </div>
@@ -357,9 +381,31 @@ function updateSaveState(state: Record<string, unknown>): void {
   font-family: 'Menlo', 'Monaco', 'Courier New', monospace;
   overflow: hidden;
 
+  &__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+
   &__label {
     font-size: 11px;
     color: @color-text-weak;
+  }
+
+  &__type-select {
+    font-size: 11px;
+    padding: 1px 4px;
+    border: 1px solid #d1d5db;
+    border-radius: 4px;
+    color: #1f2937;
+    background: #fff;
+    cursor: pointer;
+    outline: none;
+    max-width: 96px;
+
+    &:hover { border-color: #9ca3af; }
+    &:focus { border-color: #3b82f6; box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.12); }
   }
 
   &__value {

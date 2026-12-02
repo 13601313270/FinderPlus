@@ -44,7 +44,7 @@ export class MethodPort extends InputPort {
    * 方法端口接受任何 OutputPort 的连接——不做类型过滤。
    * （同一条边不重复连接的约束由 EdgeBinder.hasEdgeBetween 保证）
    */
-  override canBindEdge(_startPort: OutputPort): { result: true } | { result: false; message: InputPortBindRejectReason } {
+  override canBindEdge(_startPort: OutputPort<Value>): { result: true } | { result: false; message: InputPortBindRejectReason } {
     return { result: true }
   }
 

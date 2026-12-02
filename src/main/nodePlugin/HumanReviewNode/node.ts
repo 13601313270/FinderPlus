@@ -121,10 +121,10 @@ export class HumanReviewNode extends Node {
   input: InputPort
 
   /** 输出端口引用 */
-  approveOutput: OutputPort | undefined
-  rejectOutput: OutputPort | undefined
+  approveOutput: OutputPort<Value> | undefined
+  rejectOutput: OutputPort<Value> | undefined
   /** 拒绝理由输出端口（固定 StringValue 类型） */
-  rejectReasonOutput: OutputPort | undefined
+  rejectReasonOutput: OutputPort<Value> | undefined
 
   /** FIFO 待审核队列（不含当前正在审核的项；仅 queue 模式使用） */
   private readonly queue: Value[] = []
@@ -412,7 +412,7 @@ export class HumanReviewNode extends Node {
   }
 
   /** 首次有值时创建三个输出端口 */
-  private createOutputPorts(valueClass: OutputPort['valueClass']): void {
+  private createOutputPorts(valueClass: OutputPort<Value>['valueClass']): void {
     this.approveOutput = new OutputPort('approve', valueClass, {
       zh: '同意',
       en: 'Approve',
@@ -470,7 +470,7 @@ export class HumanReviewNode extends Node {
   }
 
   /** 类型变化时删掉旧端口（自动断下游边）+ 新建 */
-  private rebuildOutputPorts(valueClass: OutputPort['valueClass']): void {
+  private rebuildOutputPorts(valueClass: OutputPort<Value>['valueClass']): void {
     if (!this.approveOutput || !this.rejectOutput) return
     this.removeOutput(this.approveOutput)
     this.removeOutput(this.rejectOutput)

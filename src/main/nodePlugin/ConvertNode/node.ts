@@ -54,7 +54,7 @@ export class ConvertNode extends Node {
   private readonly inputPort: InputPort
 
   /** 输出端口（根据 targetType 动态重建） */
-  private outputPort: OutputPort | undefined
+  private outputPort: OutputPort<Value> | undefined
 
   constructor(id: string) {
     super(id)

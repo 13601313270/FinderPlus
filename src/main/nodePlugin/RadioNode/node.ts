@@ -69,24 +69,24 @@ function parseOptionsFromJson(raw: unknown): RadioOption[] | null {
       const obj = item as Record<string, unknown>
       const label = (
         typeof obj.label === 'string' ? obj.label :
-        typeof obj.name === 'string' ? obj.name :
-        typeof obj.key === 'string' ? obj.key :
-        typeof obj.title === 'string' ? obj.title :
-        null
+          typeof obj.name === 'string' ? obj.name :
+            typeof obj.key === 'string' ? obj.key :
+              typeof obj.title === 'string' ? obj.title :
+                null
       )
       const value = (
         typeof obj.value === 'string' ? obj.value :
-        typeof obj.val === 'string' ? obj.val :
-        typeof obj.v === 'string' ? obj.v :
-        typeof obj.id === 'string' ? obj.id :
-        null
+          typeof obj.val === 'string' ? obj.val :
+            typeof obj.v === 'string' ? obj.v :
+              typeof obj.id === 'string' ? obj.id :
+                null
       )
       // value 可以是 number / boolean，转成字符串
       const valueStr = value !== null
         ? String(value)
         : (typeof obj.value === 'number' || typeof obj.value === 'boolean'
-            ? String(obj.value)
-            : null)
+          ? String(obj.value)
+          : null)
       const labelStr = label !== null ? label : valueStr
       if (labelStr && valueStr) {
         list.push({ id: RadioNode.newId(), label: labelStr, value: valueStr })
@@ -112,7 +112,7 @@ function parseOptionsFromJson(raw: unknown): RadioOption[] | null {
 }
 
 /** OutputPort 构造所需的 Value 子类形状（与 OutputPort.ts 内的 ValueClass 同构但未导出，这里内联） */
-type ValueClass = { readonly VALUE_NAME: ValueKind; prototype: Value; new (...args: any[]): Value }
+type ValueClass = { readonly VALUE_NAME: ValueKind; prototype: Value; new(...args: any[]): Value }
 
 /** 输出类型 → Value 子类注册表（重建端口 + 强转共用这一处真相） */
 const KIND_CLASSES: Record<RadioValueKind, ValueClass> = {
@@ -162,7 +162,7 @@ export class RadioNode extends Node {
   private options: RadioOption[]
 
   /** 输出端口：类型随 kind 动态重建 */
-  private output: OutputPort
+  private output: OutputPort<StringValue | NumberValue>
 
   /** 输入端口：接受 JsonValue，传入枚举选项 JSON */
   private readonly inputPort: InputPort
@@ -232,7 +232,7 @@ export class RadioNode extends Node {
   }
 
   /** 按当前 kind 构造输出端口 */
-  private buildOutput(): OutputPort {
+  private buildOutput(): OutputPort<StringValue | NumberValue> {
     return new OutputPort('value', KIND_CLASSES[this.kind], {
       zh: '值',
       en: 'Value',
@@ -399,7 +399,7 @@ export class RadioNode extends Node {
    * number：空串或解析不出有限数字 → 返回 undefined（不可转换，调用方据此清空输出）。
    * string：原样送出。
    */
-  private coerce(raw: string): Value | undefined {
+  private coerce(raw: string): StringValue | NumberValue | undefined {
     if (this.kind === 'number') {
       const trimmed = raw.trim()
       if (trimmed === '') return undefined
@@ -513,8 +513,8 @@ export class RadioNode extends Node {
     // 尝试按 value 匹配保留选中态（JSON 不提供稳定 id，只能靠 value 值匹配）
     const prevValue = this.selectedId
       ? (this.options.find(o => o.id === this.selectedId)
-          ? this.options.find(o => o.id === this.selectedId)!.value
-          : undefined)
+        ? this.options.find(o => o.id === this.selectedId)!.value
+        : undefined)
       : undefined
     // 重新匹配：先按 value 精确匹配
     let matched = parsed.find(o => o.value === prevValue)

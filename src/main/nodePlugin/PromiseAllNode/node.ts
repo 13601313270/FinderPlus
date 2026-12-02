@@ -101,7 +101,7 @@ export class PromiseAllNode extends Node {
   private readonly inputPortsList: InputPort[] = []
 
   /** 输出端口列表，与 inputPortsList 一一对应 */
-  private readonly outputPortsList: OutputPort[] = []
+  private readonly outputPortsList: OutputPort<Value>[] = []
 
   /** 本轮已收到值的输入端口集合。触发后清空，开始新一轮 */
   private readonly receivedSet = new Set<InputPort>()

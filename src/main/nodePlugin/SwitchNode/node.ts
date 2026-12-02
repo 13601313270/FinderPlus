@@ -88,10 +88,10 @@ export class SwitchNode extends Node {
   })
 
   /** 输出端口：条件为真时的数据（valueClass 跟随上游数据类型动态重建） */
-  private passOutput: OutputPort | undefined
+  private passOutput: OutputPort<Value> | undefined
 
   /** 输出端口：条件为假时的数据（同上） */
-  private failOutput: OutputPort | undefined
+  private failOutput: OutputPort<Value> | undefined
 
   /** 上次看到的条件值（undefined = 还没收到过）。仅用于 UI 高亮恢复 */
   private lastCondition: boolean | undefined

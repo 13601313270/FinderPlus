@@ -78,10 +78,10 @@ export abstract class FolderNode extends Node {
    * 无选中项时调 fileSelectOutput.clear() 让下游清空。
    * 子类字段初始化后需自行调 addOutput 登记。
    */
-  abstract readonly fileSelectOutput: OutputPort
+  abstract readonly fileSelectOutput: OutputPort<FileValue>
 
   /** 集合输出端口：全部子文件组成的 ImgFileCollectionValue */
-  abstract readonly collectionOutput: OutputPort
+  abstract readonly collectionOutput: OutputPort<FileCollectionValue<FileValue>>
 
   /**
    * 本文件夹允许收纳的文件节点类，由具体子类声明。

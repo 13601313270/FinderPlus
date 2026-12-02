@@ -133,8 +133,8 @@ export class HumanPickerNode extends Node {
   get input(): InputPort { return this._input }
 
   /** 输出端口 */
-  private _selectionOutput!: OutputPort
-  get selectionOutput(): OutputPort { return this._selectionOutput }
+  private _selectionOutput!: OutputPort<Value>
+  get selectionOutput(): OutputPort<Value> { return this._selectionOutput }
 
   // —— 配置（DetailPanel 里改） ——
 

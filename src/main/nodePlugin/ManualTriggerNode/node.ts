@@ -101,7 +101,7 @@ export class ManualTriggerNode extends Node {
   private buttons: ButtonConfig[] = []
 
   /** 按钮 id → OutputPort 映射 */
-  private readonly portMap = new Map<string, OutputPort>()
+  private readonly portMap = new Map<string, OutputPort<Value>>()
 
   constructor(id: string) {
     super(id)
@@ -138,7 +138,7 @@ export class ManualTriggerNode extends Node {
   /**
    * 取指定按钮对应的 OutputPort（渲染层可能需要读端口当前值等）。
    */
-  getPortForButton(buttonId: string): OutputPort | undefined {
+  getPortForButton(buttonId: string): OutputPort<Value> | undefined {
     return this.portMap.get(buttonId)
   }
 
@@ -290,7 +290,7 @@ export class ManualTriggerNode extends Node {
   }
 
   /** 按按钮配置创建一个新的 OutputPort */
-  private createOutputPort(btn: ButtonConfig): OutputPort {
+  private createOutputPort(btn: ButtonConfig): OutputPort<Value> {
     const valueClass = VALUE_TYPE_TO_CLASS[btn.valueType]
     return new OutputPort(btn.id, valueClass, { zh: btn.label })
   }

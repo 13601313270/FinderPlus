@@ -27,6 +27,7 @@ import { InputPort } from '../../engine/port/InputPort'
 import { OutputPort } from '../../engine/port/OutputPort'
 import { Node, type InputPortChangeSource } from '../../engine/node/Node'
 import { inLabel, outLabel } from './i18n'
+import { Value } from 'src/main/engine/data/Value'
 
 /**
  * 透传节点（Wire）：极简的接线卡子，接受任何类型的数据、原样透传出去。
@@ -63,7 +64,7 @@ export class WireNode extends Node {
   private readonly inputPort: InputPort
 
   /** 输出端口：有连线时存在，valueClass 跟随上游 startPort 类型动态重建 */
-  private outputPort: OutputPort | undefined
+  private outputPort: OutputPort<Value> | undefined
 
   constructor(id: string) {
     super(id)
@@ -135,7 +136,7 @@ export class WireNode extends Node {
   }
 
   /** 从 allBindEdge 推算上游 OutputPort 的类型（不要求值已到达） */
-  private resolveUpstreamValueClass(): OutputPort['valueClass'] | undefined {
+  private resolveUpstreamValueClass(): OutputPort<Value>['valueClass'] | undefined {
     for (const edge of this.inputPort.allBindEdge) {
       return edge.startPort.valueClass
     }
@@ -143,13 +144,13 @@ export class WireNode extends Node {
   }
 
   /** 按给定 valueClass 创建输出端口（首次有连线时） */
-  private createOutputPort(valueClass: OutputPort['valueClass']): void {
+  private createOutputPort(valueClass: OutputPort<Value>['valueClass']): void {
     this.outputPort = new OutputPort('out', valueClass, outLabel)
     this.addOutput(this.outputPort)
   }
 
   /** 上游类型变了 → 拆旧建新（旧下游边随 removeOutput 自动断开） */
-  private rebuildOutputPort(valueClass: OutputPort['valueClass']): void {
+  private rebuildOutputPort(valueClass: OutputPort<Value>['valueClass']): void {
     if (!this.outputPort) return
     this.removeOutput(this.outputPort)
     this.outputPort = undefined

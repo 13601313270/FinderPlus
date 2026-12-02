@@ -145,16 +145,16 @@ export class LoopNode extends ContainerNode {
   get collectionInput(): InputPort { return this._collectionInput }
 
   /** callOutput 内部存储 */
-  private _callOutput!: OutputPort
-  get callOutput(): OutputPort { return this._callOutput }
+  private _callOutput!: OutputPort<Value>
+  get callOutput(): OutputPort<Value> { return this._callOutput }
 
   /** callbackInput 内部存储 */
   private _callbackInput!: InputPort
   get callbackInput(): InputPort { return this._callbackInput }
 
   /** resultOutput 内部存储 */
-  private _resultOutput!: OutputPort
-  get resultOutput(): OutputPort { return this._resultOutput }
+  private _resultOutput!: OutputPort<Value>
+  get resultOutput(): OutputPort<Value> { return this._resultOutput }
 
   // —— 配置（DetailPanel 里改） ——
 

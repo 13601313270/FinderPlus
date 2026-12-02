@@ -41,13 +41,13 @@ export class FeishuReceiveNode extends Node {
   readonly type = FeishuReceiveNode.TYPE
 
   /** 输出端口：消息文本 */
-  private readonly messagePort: OutputPort
+  private readonly messagePort: OutputPort<StringValue>
 
   /** 输出端口：发送人 ID（open_id / user_id / union_id / email，取 sender_id 中第一个有值的字段） */
-  private readonly senderPort: OutputPort
+  private readonly senderPort: OutputPort<StringValue>
 
   /** 输出端口：发送人 ID 类型（open_id / user_id / union_id / email） */
-  private readonly senderIdTypePort: OutputPort
+  private readonly senderIdTypePort: OutputPort<StringValue>
 
   // —— 用户配置 ——
 

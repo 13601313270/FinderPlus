@@ -185,7 +185,7 @@ export class CodeNode extends Node {
   /** 输出端口元数据（持久化）：同步更新 myOutputPorts */
   private outputMetas: CodeOutputMeta[] = []
   /** 运行时输出端口列表：与 outputMetas 一一对应 */
-  private myOutputPorts: OutputPort[] = []
+  private myOutputPorts: OutputPort<Value>[] = []
 
   /** 上次结果的展示文本 / 错误文本（派生，不持久化） */
   private resultText = ''
@@ -475,7 +475,7 @@ export class CodeNode extends Node {
   }
 
   /** 根据 meta 构造一个新的 OutputPort */
-  private buildOutputPort(meta: CodeOutputMeta): OutputPort {
+  private buildOutputPort(meta: CodeOutputMeta): OutputPort<Value> {
     const valueClass = KIND_CLASSES[meta.kind] as OutputPortValueClass
     return new OutputPort(meta.id, valueClass, { zh: meta.name, en: meta.name })
   }
@@ -493,7 +493,7 @@ export class CodeNode extends Node {
   }
 
   /** 根据输出端口名查找端口实例 */
-  private findOutputPortByName(name: string): { meta: CodeOutputMeta; port: OutputPort } | undefined {
+  private findOutputPortByName(name: string): { meta: CodeOutputMeta; port: OutputPort<Value> } | undefined {
     for (let i = 0; i < this.outputMetas.length; i++) {
       const meta = this.outputMetas[i]!
       if (meta.name === name) {

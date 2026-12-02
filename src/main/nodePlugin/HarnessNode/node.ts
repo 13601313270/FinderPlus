@@ -591,7 +591,7 @@ class HarnessLoop {
  * 为什么不单纯等 state？很多自动处理型节点不会自动调 completeRun，
  * commit 了 outputPort 就跑完了，但 state 还在 dirty。
  */
-function waitForPortCommit(node: Node, outputPort: OutputPort | undefined): Promise<void> {
+function waitForPortCommit(node: Node, outputPort: OutputPort<Value> | undefined): Promise<void> {
   return new Promise((resolve) => {
     let settled = false
     let portListener: (() => void) | null = null
@@ -1296,7 +1296,7 @@ export class HarnessNode extends Node {
     accepts: [StringValue, ImgFileValue, MultiModalValue],
     label: PROMPT_INPUT_LABEL
   })
-  private resultOutput!: OutputPort
+  private resultOutput!: OutputPort<JsonValue | StringValue>
   readonly sendPort = new MethodPort('send', { label: { zh: '发送', en: 'Send' } })
   readonly cancelPort = new MethodPort('cancel', { label: { zh: '取消', en: 'Cancel' } })
   readonly clearHistoryPort = new MethodPort('clearHistory', { label: { zh: '清空历史', en: 'Clear History' } })
@@ -1382,8 +1382,12 @@ export class HarnessNode extends Node {
     this.notifyChanged()
   }
 
-  private buildOutputPort(json: boolean): OutputPort {
-    return new OutputPort('result', json ? JsonValue : StringValue, OUTPUT_LABEL)
+  private buildOutputPort(json: boolean): OutputPort<JsonValue | StringValue> {
+    if (json) {
+      return new OutputPort('result', JsonValue, OUTPUT_LABEL)
+    } else {
+      return new OutputPort('result', StringValue, OUTPUT_LABEL)
+    }
   }
 
   // ─── 容器收养（仿照 FolderNode） ───

@@ -6,6 +6,7 @@ import { MethodPort } from '../../../main/engine/port/MethodPort'
 import { OutputPort } from '../../../main/engine/port/OutputPort'
 import { type PortSide, type Vec2 } from './elements'
 import { effectiveNodeBox } from './minimizedNode'
+import { Value } from 'src/main/engine/data/Value'
 
 /**
  * 连线的**纯几何**：把一条 Edge 算成「画布上从哪个端口连到哪个端口」。
@@ -168,7 +169,7 @@ export function bezierMid(
   }
 }
 
-function ownsPort(node: Node, port: OutputPort | InputPort): boolean {
+function ownsPort(node: Node, port: OutputPort<Value> | InputPort): boolean {
   // MethodPort 不在 inputPorts 数组里，需要额外检查
   const allInputLike = [
     ...node.inputPorts,
@@ -183,7 +184,7 @@ function ownsPort(node: Node, port: OutputPort | InputPort): boolean {
 }
 
 /** 端口 -> 所属节点。节点已被移出场景时返回 undefined，调用方自然跳过这条边 */
-function ownerOfPort(scene: Scene, port: OutputPort | InputPort): Node | undefined {
+function ownerOfPort(scene: Scene, port: OutputPort<Value> | InputPort): Node | undefined {
   return scene.allNodes.find((node) => ownsPort(node, port))
 }
 
@@ -193,7 +194,7 @@ function ownerOfPort(scene: Scene, port: OutputPort | InputPort): Node | undefin
  * - MethodPort → 'method'（底部）
  * - 其他 InputPort → 'in'（左侧）
  */
-function sideOfPort(port: OutputPort | InputPort): PortSide {
+function sideOfPort(port: OutputPort<Value> | InputPort): PortSide {
   // 必须先判 MethodPort——它继承 InputPort，instanceof 对 TypeScript 类型收窄有效
   if (port instanceof MethodPort) return 'method'
   if (port instanceof OutputPort) return 'out'
@@ -209,7 +210,7 @@ function sideOfPort(port: OutputPort | InputPort): PortSide {
  * 封装了这套口径——mini 态用 80 固定宽 + max(80, 端口数×12) 自适应高，
  * 展开态直接读 node.box。
  */
-function portAnchor(node: Node, port: OutputPort | InputPort, side: PortSide): Vec2 {
+function portAnchor(node: Node, port: OutputPort<Value> | InputPort, side: PortSide): Vec2 {
   const { width, height } = effectiveNodeBox(node);
   if (port instanceof OutputPort) {
     const index = node.outputPorts.indexOf(port);

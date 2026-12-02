@@ -53,10 +53,10 @@ export class FeishuSendNode extends Node {
   private readonly receiveIdTypePort: InputPort
 
   /** 输出端口：发送是否成功 */
-  private readonly sentPort: OutputPort
+  private readonly sentPort: OutputPort<BoolValue>
 
   /** 输出端口：飞书返回的 message_id（成功时） */
-  private readonly messageIdPort: OutputPort
+  private readonly messageIdPort: OutputPort<StringValue>
 
   /** 方法端口：上游 commit 任意值即触发一次发送 */
   readonly sendPort = new MethodPort('send', {

@@ -122,7 +122,7 @@ export class MultimodalInputNode extends Node {
     this.completeRun()
   }
 
-  onOutputPortBind(_op: OutputPort, _edge: Edge): void {
+  onOutputPortBind(_op: OutputPort<MultiModalValue>, _edge: Edge): void {
     if (this.autoSend) this.commitMm(true)
   }
 

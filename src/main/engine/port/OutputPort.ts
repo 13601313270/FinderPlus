@@ -4,7 +4,10 @@ import type { Node } from '../node/Node'
 import type { LocalizedText } from '../../../shared/language'
 
 /** 任何带 VALUE_NAME 静态属性的 Value 子类 */
-type ValueClass = { readonly VALUE_NAME: ValueKind; prototype: Value; new (...args: any[]): Value }
+export type ValueClass<T extends Value> = {
+  readonly VALUE_NAME: ValueKind;
+  prototype: T; new (...args: any[]): Value
+}
 
 export type EdgeConnectionEvent =
   | { readonly kind: 'connect'; readonly edge: Edge }
@@ -28,7 +31,18 @@ export type CommitListener = (event: CommitEvent) => void
  * 输出端口：节点产出值的出口。
  * 端口不持有字节，只记住「我的值是什么、是否过期、通向哪些连线」。
  */
-export class OutputPort {
+export class OutputPort<T extends Value> {
+  constructor(
+    readonly id: string,
+    /** 本端口产出的 Value 子类，端口自动从其静态 VALUE_NAME 取类型标签 */
+    valueClass: ValueClass<T>,
+    /** 端口文本标记（多语言），UI 显示用；可只配若干语言，未命中的语言兜底到英语 */
+    label: LocalizedText
+  ) {
+    this.valueClass = valueClass
+    this.outputValueName = valueClass.VALUE_NAME
+    this.labelValue = label
+  }
   /**
    * 挂在本端口上的下游连线。值只有一份，边可以有多条。
    *
@@ -44,30 +58,18 @@ export class OutputPort {
   private readonly commitListeners = new Set<CommitListener>()
 
   /** 当前值，undefined 表示该节点从未计算过 */
-  private currentValue: Value | undefined
+  private currentValue: T | undefined
 
   /** 所属节点，由 Node 登记端口时注入 */
   private owner: Node | undefined
 
   /** 本端口产出的 Value 子类 */
-  readonly valueClass: ValueClass
+  readonly valueClass: ValueClass<T>
 
   /** 本端口产出的类型标签名（valueClass.VALUE_NAME 的快捷访问，供 UI 展示） */
   readonly outputValueName: ValueKind
 
   private labelValue: LocalizedText
-
-  constructor(
-    readonly id: string,
-    /** 本端口产出的 Value 子类，端口自动从其静态 VALUE_NAME 取类型标签 */
-    valueClass: ValueClass,
-    /** 端口文本标记（多语言），UI 显示用；可只配若干语言，未命中的语言兜底到英语 */
-    label: LocalizedText
-  ) {
-    this.valueClass = valueClass
-    this.outputValueName = valueClass.VALUE_NAME
-    this.labelValue = label
-  }
 
   get label(): LocalizedText {
     return this.labelValue
@@ -78,7 +80,7 @@ export class OutputPort {
     this.labelValue = name
   }
 
-  get value(): Value | undefined {
+  get value(): T | undefined {
     return this.currentValue
   }
 
@@ -181,7 +183,7 @@ export class OutputPort {
    *   典型：TextInputNode 点发送、BufferNode 点"出"、HumanReviewNode 点同意/拒绝。
    *   自动计算节点（LLM、HTTP、图片处理等）一律用默认 false，靠指纹排重防连锁重算。
    */
-  commit(value: Value, opts?: { force?: boolean }): boolean {
+  commit(value: T, opts?: { force?: boolean }): boolean {
     const force = opts?.force === true
     const changed = force || this.currentValue?.fingerprint !== value.fingerprint
     this.currentValue = value
@@ -200,7 +202,7 @@ export class OutputPort {
    * 只存值、不分发。给批量发送场景用：调用方自己组织 EdgeBatch，
    * 但 OutputPort 还是要把 currentValue 存好（UI tooltip、后续 fingerprint 比对）。
    */
-  setCurrentValue(value: Value): void {
+  setCurrentValue(value: T): void {
     this.currentValue = value
   }
 

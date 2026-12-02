@@ -3,6 +3,7 @@ import type { MethodPort } from '../port/MethodPort'
 import type { OutputPort } from '../port/OutputPort'
 import type { Scene } from '../graph/Scene'
 import type { Edge } from '../graph/Edge'
+import { Value } from '../data/Value'
 
 /**
  * 节点运行状态四态：
@@ -67,9 +68,9 @@ export abstract class Node {
   abstract readonly type: string
 
   private readonly inputs: InputPort[] = []
-  private readonly outputs: OutputPort[] = []
+  private readonly outputs: OutputPort<Value>[] = []
   private readonly methods: MethodPort[] = []
-  private readonly calls: OutputPort[] = [] // 也是一种向外发送数据，但是理解上更像是调用外部，本身状态不结束，属于运行中临时查询外部，或者调用外部节点
+  private readonly calls: OutputPort<Value>[] = [] // 也是一种向外发送数据，但是理解上更像是调用外部，本身状态不结束，属于运行中临时查询外部，或者调用外部节点
   private readonly callbacks: InputPort[] = []// 也是一种接收消息数据，是calls的返回，属于运行中临时
 
   /**
@@ -384,7 +385,7 @@ export abstract class Node {
     return this.inputs
   }
 
-  get outputPorts(): readonly OutputPort[] {
+  get outputPorts(): readonly OutputPort<Value>[] {
     return this.outputs
   }
 
@@ -392,7 +393,7 @@ export abstract class Node {
     return this.methods
   }
 
-  get callPorts(): readonly OutputPort[] {
+  get callPorts(): readonly OutputPort<Value>[] {
     return this.calls
   }
 
@@ -428,7 +429,7 @@ export abstract class Node {
    * @param index 可选——指定插入位置。不传时默认 push 到末尾；
    *   动态端口重建时用它把新端口插回原索引位置，保持 outputs 数组顺序稳定。
    */
-  protected addOutput(port: OutputPort, index?: number): void {
+  protected addOutput(port: OutputPort<Value>, index?: number): void {
     port.setOwner(this)
     if (index !== undefined) {
       this.outputs.splice(index, 0, port)
@@ -439,7 +440,7 @@ export abstract class Node {
   }
 
   /** 子类登记调用端口；运行时也可追加，会自动 notifyChanged 刷新 UI */
-  protected addCall(port: OutputPort): void {
+  protected addCall(port: OutputPort<Value>): void {
     port.setOwner(this)
     this.calls.push(port)
     this.notifyChanged()
@@ -497,7 +498,7 @@ export abstract class Node {
   /**
    * 运行时移除输出端口。自动断开所有下游边（通过 Scene.removeEdge）。
    */
-  protected removeOutput(port: OutputPort): void {
+  protected removeOutput(port: OutputPort<Value>): void {
     const idx = this.outputs.indexOf(port)
     if (idx === -1) return
 
@@ -506,7 +507,7 @@ export abstract class Node {
     this.notifyChanged()
   }
 
-  protected removeCall(port: OutputPort): void {
+  protected removeCall(port: OutputPort<Value>): void {
     const idx = this.calls.indexOf(port)
     if (idx === -1) return
 
@@ -655,7 +656,7 @@ export abstract class Node {
    *
    * 这是通知钩子，不强制返回值——要不要发、发什么，由子类自己决定。
    */
-  onOutputPortBind(outputPort: OutputPort, edge: Edge): void {
+  onOutputPortBind(outputPort: OutputPort<Value>, edge: Edge): void {
     if (outputPort.value !== undefined) {
       edge.transferData(outputPort.value)
     }

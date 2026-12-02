@@ -18,8 +18,6 @@ const providerOverride = ref<SearchProviderId | ''>('')
 const status = ref<'idle' | 'running' | 'done' | 'error'>('idle')
 const lastError = ref('')
 const lastProvider = ref('')
-const lastResults = ref<unknown[]>([])
-const lastMeta = ref<Record<string, unknown> | null>(null)
 
 // —— 派生 ——
 

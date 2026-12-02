@@ -165,7 +165,7 @@ export class TextInputNode extends Node {
    * 新连线接上时：auto-send 开启则立即 commit 当前草稿值给所有边（force=true 跳过排重，
    * 确保新连线能收到）；关闭则什么都不做，等用户手动点发送——覆盖基类默认的"有值就补送"。
    */
-  onOutputPortBind(_outputPort: OutputPort, _edge: Edge): void {
+  onOutputPortBind(_outputPort: OutputPort<StringValue>, _edge: Edge): void {
     if (this.autoSend) {
       this.commitText(true)
     }

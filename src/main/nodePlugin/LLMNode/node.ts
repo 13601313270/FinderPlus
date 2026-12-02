@@ -29,7 +29,7 @@ type LLMStatus = 'idle' | 'loading' | 'done' | 'error'
 /** 一条对话消息（连续对话历史的基本单元） */
 export interface ChatMessage {
   role: 'system' | 'user' | 'assistant' | 'tool'
-  content: string | Array<{ type: string; [k: string]: unknown }>
+  content: string | Array<{ type: string;[k: string]: unknown }>
   tool_call_id?: string
   name?: string
   tool_calls?: Array<{
@@ -64,7 +64,7 @@ export interface RawChatResponse {
     function: { name: string; arguments: string }
   }>
   /** content_blocks 模式下的原始 content 数组（供 chatHistory 多轮回传用）；standard 模式下 undefined */
-  rawContentBlocks?: Array<{ type: string; [k: string]: unknown }>
+  rawContentBlocks?: Array<{ type: string;[k: string]: unknown }>
 }
 
 // ─── Provider 能力抽象层 ───
@@ -102,34 +102,34 @@ const PROVIDER_CAPABILITIES: Record<LLMProviderId, ProviderCapabilities> = {
     supportsJsonMode: true,
     responseFormat: 'content_blocks'
   },
-  openai:        { supportsNativeWebTools: false, supportsJsonMode: true,  responseFormat: 'standard' },
-  kimi:          { supportsNativeWebTools: false, supportsJsonMode: true,  responseFormat: 'standard' },
-  aliyun:        { supportsNativeWebTools: false, supportsJsonMode: true,  responseFormat: 'standard' },
-  glm:           { supportsNativeWebTools: false, supportsJsonMode: true,  responseFormat: 'standard' },
-  minimax:       { supportsNativeWebTools: false, supportsJsonMode: true,  responseFormat: 'standard' },
-  groq:          { supportsNativeWebTools: false, supportsJsonMode: true,  responseFormat: 'standard' },
-  mistral:       { supportsNativeWebTools: false, supportsJsonMode: true,  responseFormat: 'standard' },
-  siliconflow:   { supportsNativeWebTools: false, supportsJsonMode: true,  responseFormat: 'standard' },
-  tokenplan:     { supportsNativeWebTools: false, supportsJsonMode: true,  responseFormat: 'standard' },
-  local:         { supportsNativeWebTools: false, supportsJsonMode: false, responseFormat: 'standard' }
+  openai: { supportsNativeWebTools: false, supportsJsonMode: true, responseFormat: 'standard' },
+  kimi: { supportsNativeWebTools: false, supportsJsonMode: true, responseFormat: 'standard' },
+  aliyun: { supportsNativeWebTools: false, supportsJsonMode: true, responseFormat: 'standard' },
+  glm: { supportsNativeWebTools: false, supportsJsonMode: true, responseFormat: 'standard' },
+  minimax: { supportsNativeWebTools: false, supportsJsonMode: true, responseFormat: 'standard' },
+  groq: { supportsNativeWebTools: false, supportsJsonMode: true, responseFormat: 'standard' },
+  mistral: { supportsNativeWebTools: false, supportsJsonMode: true, responseFormat: 'standard' },
+  siliconflow: { supportsNativeWebTools: false, supportsJsonMode: true, responseFormat: 'standard' },
+  tokenplan: { supportsNativeWebTools: false, supportsJsonMode: true, responseFormat: 'standard' },
+  local: { supportsNativeWebTools: false, supportsJsonMode: false, responseFormat: 'standard' }
 }
 
 /** Provider 预设（与渲染层 useLLMSettings 的 LLM_PROVIDERS 保持一致） */
 const PROVIDER_PRESETS: Record<LLMProviderId, { url: string; defaultModel: string }> = {
-  deepseek:    { url: 'https://api.deepseek.com/chat/completions',                          defaultModel: 'deepseek-flash' },
-  openai:      { url: 'https://api.openai.com/v1/chat/completions',                           defaultModel: 'gpt-4o-mini' },
-  kimi:        { url: 'https://api.moonshot.cn/v1/chat/completions',                           defaultModel: 'moonshot-v1-8k' },
-  aliyun:      { url: 'https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions',   defaultModel: 'qwen-plus' },
-  glm:         { url: 'https://open.bigmodel.cn/api/paas/v4/chat/completions',                defaultModel: 'glm-4' },
-  minimax:     { url: 'https://api.minimax.chat/v1/text/chatcompletion_v2',                   defaultModel: 'abab6.5s-chat' },
-  groq:        { url: 'https://api.groq.com/openai/v1/chat/completions',                       defaultModel: 'llama-3.3-70b-versatile' },
-  mistral:     { url: 'https://api.mistral.ai/v1/chat/completions',                            defaultModel: 'mistral-small-latest' },
-  siliconflow: { url: 'https://api.siliconflow.cn/v1/chat/completions',                        defaultModel: 'Qwen/Qwen2.5-7B-Instruct' },
+  deepseek: { url: 'https://api.deepseek.com/chat/completions', defaultModel: 'deepseek-flash' },
+  openai: { url: 'https://api.openai.com/v1/chat/completions', defaultModel: 'gpt-4o-mini' },
+  kimi: { url: 'https://api.moonshot.cn/v1/chat/completions', defaultModel: 'moonshot-v1-8k' },
+  aliyun: { url: 'https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions', defaultModel: 'qwen-plus' },
+  glm: { url: 'https://open.bigmodel.cn/api/paas/v4/chat/completions', defaultModel: 'glm-4' },
+  minimax: { url: 'https://api.minimax.chat/v1/text/chatcompletion_v2', defaultModel: 'abab6.5s-chat' },
+  groq: { url: 'https://api.groq.com/openai/v1/chat/completions', defaultModel: 'llama-3.3-70b-versatile' },
+  mistral: { url: 'https://api.mistral.ai/v1/chat/completions', defaultModel: 'mistral-small-latest' },
+  siliconflow: { url: 'https://api.siliconflow.cn/v1/chat/completions', defaultModel: 'Qwen/Qwen2.5-7B-Instruct' },
   // 千问 Token Plan（sk-sp- 前缀 Key，独立计费，端点完全不同于 DashScope）
-  tokenplan:   { url: 'https://token-plan.cn-beijing.maas.aliyuncs.com/compatible-mode/v1/chat/completions', defaultModel: 'qwen3.7-plus' },
+  tokenplan: { url: 'https://token-plan.cn-beijing.maas.aliyuncs.com/compatible-mode/v1/chat/completions', defaultModel: 'qwen3.7-plus' },
   // 本地 LLM（node-llama-cpp 原生推理引擎）
   // 不走 HTTP fetch，通过 IPC 调用主进程 LlmRunner
-  local:       { url: 'canvasdesk-local://llm', defaultModel: '' }
+  local: { url: 'canvasdesk-local://llm', defaultModel: '' }
 }
 
 /** 节点可用的 provider 列表（遍历这个就行） */
@@ -171,14 +171,14 @@ const OUTPUT_PORT_LABEL = {
 /** 把 MultiModalValue 转成 OpenAI 兼容的 user message content：纯文本 → string，含图片 → content[] 数组 */
 async function buildUserContent(
   mm: MultiModalValue
-): Promise<string | Array<{ type: string; [k: string]: unknown }>> {
+): Promise<string | Array<{ type: string;[k: string]: unknown }>> {
   if (mm.isNull || mm.parts.length === 0) return ''
 
   if (mm.parts.every(p => p.type === 'text')) {
     return mm.textContent
   }
 
-  const content: Array<{ type: string; [k: string]: unknown }> = []
+  const content: Array<{ type: string;[k: string]: unknown }> = []
   for (const part of mm.parts) {
     if (part.type === 'text') {
       content.push({ type: 'text', text: part.text })
@@ -262,7 +262,7 @@ export class LLMNode extends Node {
   })
 
   /** 输出端口：模型回复（类型随 jsonMode 切换：StringValue ↔ JsonValue） */
-  private textOutput!: OutputPort
+  private textOutput!: OutputPort<JsonValue | StringValue>
 
   /** 方法端口：上游 commit 任意值即清空对话历史 */
   readonly clearHistoryPort = new MethodPort('clearHistory', {
@@ -351,8 +351,12 @@ export class LLMNode extends Node {
   }
 
   /** 按 jsonMode 构建对应 Value 类型的输出端口 */
-  private buildOutputPort(json: boolean): OutputPort {
-    return new OutputPort('text', json ? JsonValue : StringValue, OUTPUT_PORT_LABEL)
+  private buildOutputPort(json: boolean): OutputPort<JsonValue | StringValue> {
+    if (json) {
+      return new OutputPort('text', JsonValue, OUTPUT_PORT_LABEL)
+    } else {
+      return new OutputPort('text', StringValue, OUTPUT_PORT_LABEL)
+    }
   }
 
   // —— 节点级配置的 getter / setter ——
@@ -758,7 +762,7 @@ export class LLMNode extends Node {
         // 但兜底解析一下防止意外
         tool_calls: Array.isArray(msg?.tool_calls) ? msg.tool_calls : undefined,
         // 原样保存 content[] 数组——多轮对话时需要回传（deepseek 要求 content_blocks 原样回传）
-        rawContentBlocks: rawContent as Array<{ type: string; [k: string]: unknown }>
+        rawContentBlocks: rawContent as Array<{ type: string;[k: string]: unknown }>
       }
     }
 
@@ -844,7 +848,7 @@ export class LLMNode extends Node {
       // standard 模式下存 string（原有行为）
       if (this.chatMode) {
         this.chatHistory.push({ role: 'user', content: userContent })
-        const assistantContent: string | Array<{ type: string; [k: string]: unknown }> = fetchResp?.rawContentBlocks
+        const assistantContent: string | Array<{ type: string;[k: string]: unknown }> = fetchResp?.rawContentBlocks
           ? fetchResp.rawContentBlocks
           : (content ?? '')
         this.chatHistory.push({ role: 'assistant', content: assistantContent })

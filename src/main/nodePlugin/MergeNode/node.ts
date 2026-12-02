@@ -6,15 +6,16 @@ import { NumberValue } from '../../engine/data/NumberValue'
 import { StringValue } from '../../engine/data/StringValue'
 import { InputPort } from '../../engine/port/InputPort'
 import type { InputPortChangeSource } from '../../engine/node/Node'
-import { OutputPort } from '../../engine/port/OutputPort'
+import { OutputPort, ValueClass } from '../../engine/port/OutputPort'
 import { Node } from '../../engine/node/Node'
 import { outLabel } from './i18n'
+import { Value } from 'src/main/engine/data/Value'
 
 /** 汇流节点可选的数据类型（与 BufferNode 完全一致） */
 export type MergeKind = 'number' | 'string' | 'bool' | 'file' | 'imgfile' | 'json'
 
 /** kind → Value 子类（所有输入 accepts 与输出 valueClass 共用这一处真相） */
-const KIND_CLASSES = {
+const KIND_CLASSES: Record<MergeKind, ValueClass<Value>> = {
   number: NumberValue,
   string: StringValue,
   bool: BoolValue,
@@ -56,7 +57,7 @@ export class MergeNode extends Node {
   private readonly inputPortsList: InputPort[] = []
 
   /** 唯一的输出端口 */
-  private outputPort: OutputPort
+  private outputPort: OutputPort<Value>
 
   constructor(id: string, initialCount = MIN_PORT_COUNT) {
     super(id)
@@ -152,7 +153,7 @@ export class MergeNode extends Node {
     })
   }
 
-  private buildOutputPort(kind: MergeKind): OutputPort {
+  private buildOutputPort(kind: MergeKind): OutputPort<Value> {
     return new OutputPort('out', KIND_CLASSES[kind], outLabel)
   }
 

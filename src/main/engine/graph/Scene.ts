@@ -4,6 +4,7 @@ import { EdgeBinder, type ConnectResult } from './EdgeBinder'
 import type { OutputPort } from '../port/OutputPort'
 import type { InputPort } from '../port/InputPort'
 import type { NodeStorage } from '../storage/NodeStorage'
+import { Value } from '../data/Value'
 
 /**
  * 场景：引擎的顶层容器，装下所有节点和它们之间的连线。
@@ -109,7 +110,7 @@ export class Scene {
 
   /** 建立连线：委托给内部 EdgeBinder，成环检测由上层在调用前自行判断。
    *  edgeId 可选传入——从 DB 恢复时必须用存储的 id，正常连边不传则自动生成。 */
-  connect(startPort: OutputPort, endPort: InputPort, edgeId?: string): ConnectResult {
+  connect(startPort: OutputPort<Value>, endPort: InputPort, edgeId?: string): ConnectResult {
     const result = this.edgesBinder.connect(startPort, endPort, edgeId)
     if (result.ok) {
       this.edges.add(result.edge)

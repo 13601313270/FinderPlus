@@ -228,7 +228,7 @@ export class InputPort {
    * 用类引用 + prototype chain 比较：输出端口的 valueClass 等于或继承自 accepts 里的某个类就算通过，
    * 例如 accepts: [FileValue] 可以接住 OutputPort(TxtFileValue) 的输出。
    */
-  canBindEdge(startPort: OutputPort): { result: true } | { result: false, message: InputPortBindRejectReason } {
+  canBindEdge(startPort: OutputPort<Value>): { result: true } | { result: false, message: InputPortBindRejectReason } {
     const outCls = startPort.valueClass
     const allowed = this.options.accepts.some(
       cls => outCls === cls || outCls.prototype instanceof cls

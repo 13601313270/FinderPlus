@@ -12,6 +12,7 @@ import { inLabel, outLabel } from './i18n'
 import { VideoFileValue } from '../../engine/data/VideoFileValue'
 import { AudioFileCollectionValue } from '../../engine/data/AudioFileCollectionValue'
 import { ImgFileCollectionValue } from '../../engine/data/ImgFileCollectionValue'
+import { Value } from 'src/main/engine/data/Value'
 
 /** 默认延时毫秒 */
 const DEFAULT_DELAY_MS = 1000
@@ -48,7 +49,7 @@ export class DelayNode extends Node {
   private readonly inputPort: InputPort
 
   /** 输出端口；有连线时存在 */
-  private outputPort: OutputPort | undefined
+  private outputPort: OutputPort<Value> | undefined
 
   /** 延时毫秒数 */
   private delayMs = DEFAULT_DELAY_MS
@@ -176,7 +177,7 @@ export class DelayNode extends Node {
   }
 
   /** 从 allBindEdge 推算上游 OutputPort 的类型（不要求值已到达） */
-  private resolveUpstreamValueClass(): OutputPort['valueClass'] | undefined {
+  private resolveUpstreamValueClass(): OutputPort<Value>['valueClass'] | undefined {
     for (const edge of this.inputPort.allBindEdge) {
       return edge.startPort.valueClass
     }
@@ -184,13 +185,13 @@ export class DelayNode extends Node {
   }
 
   /** 按给定 valueClass 创建输出端口 */
-  private createOutputPort(valueClass: OutputPort['valueClass']): void {
+  private createOutputPort(valueClass: OutputPort<Value>['valueClass']): void {
     this.outputPort = new OutputPort('out', valueClass, outLabel)
     this.addOutput(this.outputPort)
   }
 
   /** 上游类型变了 → 拆旧建新（旧下游边随 removeOutput 自动断开） */
-  private rebuildOutputPort(valueClass: OutputPort['valueClass']): void {
+  private rebuildOutputPort(valueClass: OutputPort<Value>['valueClass']): void {
     if (!this.outputPort) return
     this.removeOutput(this.outputPort)
     this.outputPort = undefined

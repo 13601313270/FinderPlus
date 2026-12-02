@@ -5,6 +5,7 @@ import type { OutputPort } from '../../../main/engine/port/OutputPort'
 import type { InputPort } from '../../../main/engine/port/InputPort'
 import { findPortNear, portKey } from './elements'
 import { clearCanvasNotice, showCanvasNotice } from './notice'
+import { Value } from 'src/main/engine/data/Value'
 
 /**
  * 端口连线拖拽：按住某个节点的 OutputPort 圆点，拖到另一个节点的 InputPort 圆点上松手，就建立连接。
@@ -60,7 +61,7 @@ const TARGET_SIDES = ['in', 'method', 'callback'] as const
 
 // 拖拽期间要用的「源」，不属于展示状态，留在模块里即可
 let sourceNodeId: string | null = null
-let sourcePort: OutputPort | null = null
+let sourcePort: OutputPort<Value> | null = null
 
 /**
  * 开始拖拽连线。只认 OutputPort（右侧圆点）——连线的方向就是「输出 -> 输入」。
@@ -202,7 +203,7 @@ export function endDrag(): void {
 // 一律从 Scene 现取，不缓存端口对象：既绕开「Vue 代理 vs 原始对象」的身份问题，
 // 也保证拿到的就是引擎里那个端口。
 
-function resolveOutputPort(nodeId: string, portId: string): OutputPort | undefined {
+function resolveOutputPort(nodeId: string, portId: string): OutputPort<Value> | undefined {
   const node = workspaceScene.getNode(nodeId)
   return node?.outputPorts.find((port) => port.id === portId)
 }
@@ -212,7 +213,7 @@ function resolveInputPort(nodeId: string, portId: string): InputPort | undefined
   return node?.findInputLikePort(portId)
 }
 
-function resolveCallPort(nodeId: string, portId: string): OutputPort | undefined {
+function resolveCallPort(nodeId: string, portId: string): OutputPort<Value> | undefined {
   const node = workspaceScene.getNode(nodeId)
   return node?.callPorts.find((port) => port.id === portId)
 }

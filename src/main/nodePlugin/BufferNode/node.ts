@@ -88,13 +88,13 @@ export abstract class BufferNode extends Node {
   private inputPort: InputPort
 
   /** 输出端口：「出」操作把取出的值 commit 到这里 */
-  private outputPort: OutputPort
+  private outputPort: OutputPort<Value>
 
   /** 方法端口：外部连线触发 take() 操作 */
   private methodPort: MethodPort
 
   /** 「已空」输出端口：缓冲区从非空变为空时 commit 一次 true */
-  protected readonly emptyPort: OutputPort
+  protected readonly emptyPort: OutputPort<Value>
 
   /** 已进入缓冲区的数据，按进入顺序排列 */
   private readonly items: Value[] = []
@@ -226,7 +226,7 @@ export abstract class BufferNode extends Node {
     })
   }
 
-  private buildOutputPort(kind: BufferKind): OutputPort {
+  private buildOutputPort(kind: BufferKind): OutputPort<Value> {
     return new OutputPort('out', KIND_CLASSES[kind], outLabel)
   }
 

@@ -44,7 +44,7 @@ const bodySource = ref<'multipart' | 'text' | 'none'>('none')
 const fileBodyNames = ref<string[]>([])
 const resolvedUrl = ref('')
 const inputCount = ref(1)
-const outputMode = ref<'text' | 'image' | 'audio'>('text')
+const outputMode = ref<'text' | 'json' | 'image' | 'audio'>('text')
 const status = ref<'idle' | 'running' | 'done' | 'error'>('idle')
 const lastStatus = ref(0)
 const lastBody = ref('')
@@ -92,25 +92,15 @@ onUnmounted(() => { unsubscribe?.() })
     <!-- 头部：拖动 + type 标签 + 帮助 + 齿轮打开 detail panel -->
     <NodeHeader :title="nodeTitle" @help="showHelp = true">
       <template #actions>
-        <button
-          v-if="httpNode"
-          class="node__gear"
-          type="button"
-          :title="t('editConfigHint')"
-          @pointerdown.stop
-          @click.stop="openNodeDetail(id)"
-        >
+        <button v-if="httpNode" class="node__gear" type="button" :title="t('editConfigHint')" @pointerdown.stop
+          @click.stop="openNodeDetail(id)">
           <GearIcon />
         </button>
       </template>
     </NodeHeader>
 
     <!-- —— 方法+URL 预览行 —— -->
-    <div
-      v-if="httpNode"
-      class="http-preview"
-      :class="{ 'http-preview--empty': !hasUrl }"
-    >
+    <div v-if="httpNode" class="http-preview" :class="{ 'http-preview--empty': !hasUrl }">
       <span class="http-preview__method">{{ method }}</span>
       <span class="http-preview__sep">·</span>
       <span class="http-preview__url" :title="resolvedUrl || urlTemplate">
@@ -121,23 +111,21 @@ onUnmounted(() => { unsubscribe?.() })
     <!-- —— headers/body/端口数摘要 —— -->
     <div v-if="httpNode" class="http-summary">
       <span>{{ t('headersSummary', { n: headerCount }) }}</span>
-      <span v-if="bodySource === 'multipart'">body: 📎 {{ fileBodyNames.length }} files ({{ fileBodyNames.join(', ') }})</span>
-      <span v-else-if="bodySource === 'text'">body: {{ allowsBody ? t('bodySet') : t('bodyNotSent', { method }) }}</span>
+      <span v-if="bodySource === 'multipart'">body: 📎 {{ fileBodyNames.length }} files ({{ fileBodyNames.join(', ')
+        }})</span>
+      <span v-else-if="bodySource === 'text'">body: {{ allowsBody ? t('bodySet') : t('bodyNotSent', { method })
+        }}</span>
       <span v-else>body: {{ allowsBody ? t('bodyNone') : t('bodyNotSent', { method }) }}</span>
       <span>{{ t('portSummary', { n: inputCount }) }}</span>
     </div>
 
     <!-- —— 结果区 —— -->
-    <div
-      v-if="httpNode"
-      class="http-result"
-      :class="{
-        'http-result--empty': status === 'idle' || (status !== 'running' && !lastBody && !lastError),
-        'http-result--error': status === 'error',
-        'http-result--running': status === 'running',
-        'http-result--server-error': status === 'done' && lastStatus >= 400,
-      }"
-    >
+    <div v-if="httpNode" class="http-result" :class="{
+      'http-result--empty': status === 'idle' || (status !== 'running' && !lastBody && !lastError),
+      'http-result--error': status === 'error',
+      'http-result--running': status === 'running',
+      'http-result--server-error': status === 'done' && lastStatus >= 400,
+    }">
       <template v-if="status === 'running'">
         <span class="http-result__spinner" />
         <span>{{ t('requesting') }}</span>
@@ -155,14 +143,8 @@ onUnmounted(() => { unsubscribe?.() })
     </div>
 
     <!-- —— 发送按钮 —— -->
-    <button
-      v-if="httpNode"
-      class="node__run"
-      type="button"
-      :disabled="running || !hasUrl"
-      :title="hasUrl ? t('sendHint') : t('sendHintNoUrl')"
-      @click="onSend"
-    >
+    <button v-if="httpNode" class="node__run" type="button" :disabled="running || !hasUrl"
+      :title="hasUrl ? t('sendHint') : t('sendHintNoUrl')" @click="onSend">
       {{ running ? t('sending') : t('send') }}
     </button>
   </div>
@@ -228,8 +210,14 @@ onUnmounted(() => { unsubscribe?.() })
     flex-shrink: 0;
     transition: background 0.15s;
 
-    &:hover:not(:disabled) { background: #2563eb; }
-    &:active:not(:disabled) { background: #1d4ed8; }
+    &:hover:not(:disabled) {
+      background: #2563eb;
+    }
+
+    &:active:not(:disabled) {
+      background: #1d4ed8;
+    }
+
     &:disabled {
       cursor: not-allowed;
       background: #93c5fd;
@@ -252,14 +240,30 @@ onUnmounted(() => { unsubscribe?.() })
   gap: 6px;
   min-width: 0;
 
-  &__method { flex-shrink: 0; font-weight: 600; color: #111827; }
-  &__sep { flex-shrink: 0; color: #9ca3af; }
-  &__url {
-    min-width: 0; flex: 1; color: #4b5563;
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  &__method {
+    flex-shrink: 0;
+    font-weight: 600;
+    color: #111827;
   }
+
+  &__sep {
+    flex-shrink: 0;
+    color: #9ca3af;
+  }
+
+  &__url {
+    min-width: 0;
+    flex: 1;
+    color: #4b5563;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
   &--empty {
-    color: #9aa2ad; font-style: italic; font-family: inherit;
+    color: #9aa2ad;
+    font-style: italic;
+    font-family: inherit;
   }
 }
 
@@ -271,7 +275,9 @@ onUnmounted(() => { unsubscribe?.() })
   font-size: 10px;
   color: @color-text-weak;
 
-  span { white-space: nowrap; }
+  span {
+    white-space: nowrap;
+  }
 }
 
 // —— 结果区 ——
@@ -333,7 +339,8 @@ onUnmounted(() => { unsubscribe?.() })
   }
 
   &__spinner {
-    width: 11px; height: 11px;
+    width: 11px;
+    height: 11px;
     border: 2px solid #bfdbfe;
     border-top-color: #3b82f6;
     border-radius: 50%;
@@ -343,6 +350,8 @@ onUnmounted(() => { unsubscribe?.() })
 }
 
 @keyframes spin {
-  to { transform: rotate(360deg); }
+  to {
+    transform: rotate(360deg);
+  }
 }
 </style>

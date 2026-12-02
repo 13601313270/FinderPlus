@@ -91,7 +91,7 @@ export abstract class FileNode extends Node {
    * 文件数据输出端口。基类统一创建（端口 id 'file'、标签 FILE_PORT_LABEL、valueClass 来自 fileValueClass），
    * 子类只需在 super() 里传对文件类型即可，不再重复声明端口本身。
    */
-  readonly fileOutput: OutputPort
+  readonly fileOutput: OutputPort<FileValue>
 
   /** 文件路径输出：画布目录下的绝对路径（string），所有文件节点共用 */
   readonly pathOutput = new OutputPort('path', StringValue, {

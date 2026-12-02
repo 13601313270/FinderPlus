@@ -142,7 +142,7 @@ export interface QueryPortPair {
   /** 输入端口：接受上游 StringValue（SQL 语句） */
   readonly input: InputPort
   /** 输出端口：执行后 commit JsonValue（rows 数组） */
-  readonly output: OutputPort
+  readonly output: OutputPort<JsonValue>
 }
 
 function makeQueryId(): string {

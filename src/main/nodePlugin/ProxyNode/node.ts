@@ -1,3 +1,4 @@
+import { Value } from 'src/main/engine/data/Value'
 import { BoolValue } from '../../engine/data/BoolValue'
 import { FileValue } from '../../engine/data/FileValue'
 import { ImgFileValue } from '../../engine/data/ImgFileValue'
@@ -7,20 +8,20 @@ import { StringValue } from '../../engine/data/StringValue'
 import { ContainerNode } from '../../engine/node/ContainerNode'
 import type { InputPortChangeSource } from '../../engine/node/Node'
 import { InputPort } from '../../engine/port/InputPort'
-import { OutputPort } from '../../engine/port/OutputPort'
+import { OutputPort, ValueClass } from '../../engine/port/OutputPort'
 
 /** ProxyNode 可选的数据类型（与 BufferNode 完全一致） */
 export type Kind = 'number' | 'string' | 'bool' | 'file' | 'imgfile' | 'json'
 
 /** kind → Value 子类（端口构建时用） */
-const KIND_CLASSES = {
+const KIND_CLASSES: Record<Kind, ValueClass<Value>> = {
   number: NumberValue,
   string: StringValue,
   bool: BoolValue,
   file: FileValue,
   imgfile: ImgFileValue,
   json: JsonValue
-} as const
+}
 
 /** 所有合法 kind，readState 反序列化校验用 */
 const ALL_KINDS: readonly Kind[] = ['number', 'string', 'bool', 'file', 'imgfile', 'json']

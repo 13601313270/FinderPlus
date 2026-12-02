@@ -66,14 +66,16 @@ const OUTPUT_LABEL: import('../../../shared/language').LocalizedText = {
   it: 'Corpo della risposta'
 }
 
+type allOutPutValueType = StringValue | JsonValue | ImgFileValue;
+
 export class HttpRequestNode extends Node {
   static readonly TYPE = 'http-request'
   readonly type = HttpRequestNode.TYPE
 
   /** 输出端口：响应体，类型随 outputMode 切换（StringValue ↔ ImgFileValue） */
-  private _textOutput: OutputPort
+  private _textOutput: OutputPort<allOutPutValueType>
 
-  get textOutput(): OutputPort { return this._textOutput }
+  get textOutput(): OutputPort<allOutPutValueType> { return this._textOutput }
 
   /** 输出端口：请求失败（含重试耗尽）时的错误详情，下游可据此做容错/降级 */
   readonly errorOutput = new OutputPort('error', JsonValue, {
@@ -265,7 +267,7 @@ export class HttpRequestNode extends Node {
       : this.outputMode === 'json' ? JsonValue
         : this.outputMode === 'image' ? ImgFileValue
           : AudioFileValue
-    const newPort = new OutputPort('text', newClass, OUTPUT_LABEL)
+    const newPort = new OutputPort<allOutPutValueType>('text', newClass, OUTPUT_LABEL)
     this.removeOutput(this._textOutput)
     this._textOutput = newPort
     this.addOutput(newPort, 0)

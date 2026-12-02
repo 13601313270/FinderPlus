@@ -85,7 +85,7 @@ export class ExternalCallNode extends Node {
   /** 运行时输入端口列表：与 portMetas 一一对应 */
   private myInputPorts: InputPort[] = []
   /** 运行时输出端口列表：与 portMetas 一一对应 */
-  private myOutputPorts: OutputPort[] = []
+  private myOutputPorts: OutputPort<Value>[] = []
 
   /** 方法端口：手动触发外部调用（测试用） */
   private readonly triggerPort = new MethodPort('trigger', {
@@ -238,7 +238,7 @@ export class ExternalCallNode extends Node {
   }
 
   /** 根据 meta 构造一个新的 OutputPort */
-  private buildOutputPort(meta: ExternalCallPortMeta): OutputPort {
+  private buildOutputPort(meta: ExternalCallPortMeta): OutputPort<Value> {
     return new OutputPort(meta.id, KIND_OUTPUT_CLASS[meta.kind], { zh: meta.name, en: meta.name })
   }
 

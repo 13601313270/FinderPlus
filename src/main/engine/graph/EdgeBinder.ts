@@ -1,3 +1,4 @@
+import { Value } from '../data/Value'
 import type { InputPort, InputPortBindRejectReason } from '../port/InputPort'
 import type { OutputPort } from '../port/OutputPort'
 import { Edge } from './Edge'
@@ -29,7 +30,7 @@ export class EdgeBinder {
    * 3、4 由 Edge 的构造参数完成，所以边一诞生就是两端完整的，不存在只配了一头的中间态；
    * 而且在返回之前没有任何人拿到这条边，外界看不到半成品。
    */
-  connect(startPort: OutputPort, endPort: InputPort, edgeId?: string): ConnectResult {
+  connect(startPort: OutputPort<Value>, endPort: InputPort, edgeId?: string): ConnectResult {
     if (this.hasEdgeBetween(startPort, endPort)) {
       return { ok: false, reason: 'already-bound' }
     }
@@ -60,7 +61,7 @@ export class EdgeBinder {
    * 同一对端口之间只允许一条边。
    * 多值端口是无序集合，「同一个上游接两根线」等于同一个值在集合里出现两次，没有意义。
    */
-  private hasEdgeBetween(startPort: OutputPort, endPort: InputPort): boolean {
+  private hasEdgeBetween(startPort: OutputPort<Value>, endPort: InputPort): boolean {
     let found = false
     startPort.edges.forEach((edge) => {
       if (edge.endPort === endPort) found = true

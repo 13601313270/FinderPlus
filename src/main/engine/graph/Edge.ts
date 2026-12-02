@@ -18,7 +18,7 @@ export class Edge {
   state: EdgeState
 
   constructor(
-    readonly startPort: OutputPort,
+    readonly startPort: OutputPort<Value>,
     readonly endPort: InputPort,
     id?: string
   ) {

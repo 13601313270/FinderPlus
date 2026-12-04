@@ -43,6 +43,7 @@ import { manifest as backgroundRemoveManifest } from './BackgroundRemoveNode'
 import { manifest as imageOverlayManifest } from './ImageOverlayNode'
 import { manifest as switchManifest } from './SwitchNode'
 import { manifest as wireManifest } from './WireNode'
+import { manifest as accumulatorManifest } from './AccumulatorNode'
 import { manifest as delayManifest } from './DelayNode'
 import { manifest as stackManifest } from './StackNode'
 import { manifest as queueManifest } from './QueueNode'
@@ -118,6 +119,7 @@ const functionalManifests: NodePluginManifest[] = [
   externalCallManifest,
   switchManifest,
   wireManifest,
+  accumulatorManifest,
   delayManifest,
   promiseAllManifest,
   stackManifest,
